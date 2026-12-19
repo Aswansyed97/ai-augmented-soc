@@ -29,7 +29,7 @@ index=windows EventCode=4625 host=DC01 earliest=-15m
 
 | | Brute Force | Password Spray |
 |---|---|---|
-| Pattern | Many passwords → **one** account | One password → **many** accounts |
+| Pattern | Many passwords  **one** account | One password  **many** accounts |
 | Fingerprint | High `failures` for **one** `Account_Name` | High **distinct** `Account_Name` count per `src` |
 | Lockout risk | High (trips lockout fast) | Low (that's the point) |
 | Detection pivot | `count by Account_Name` | `dc(Account_Name) by src` |

@@ -38,7 +38,7 @@ index=windows EventCode=4625 host=DC01 earliest=-60m
 | where users_hit > 3
 ```
 
-> 📘 New to SPL? Every command below is explained from scratch in [reference/splunk-spl-explained.md](../reference/splunk-spl-explained.md).
+>  New to SPL? Every command below is explained from scratch in [reference/splunk-spl-explained.md](../reference/splunk-spl-explained.md).
 
 ### Line-by-line
 
@@ -55,7 +55,7 @@ index=windows EventCode=4625 host=DC01 earliest=-60m
 
 ![Detection result](../screenshots/02-detection-result.png)
 
-### ⚠️ Field-extraction gotcha (worth knowing)
+### Field-extraction gotcha (worth knowing)
 
 Each Windows 4625 event carries a **multi-valued `Account_Name`** field: the *subject* (often `-` for network logons) **and** the *targeted account*. A naive filter like `Account_Name!="-"` at the search stage drops **every** event, because every event contains a `-`. The fix is to filter the multi-value **after** `stats`, using `mvfilter()`.
 

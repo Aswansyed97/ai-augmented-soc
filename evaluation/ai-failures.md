@@ -38,7 +38,7 @@ testing workstation.
 
 ![AI bad verdict](../screenshots/08-ai-triage-bad-verdict.png)
 
-**Why it's wrong:** "True Positive, Critical, **no action**" is a logical contradiction. The model latched onto the word *pentesting* and reasoned "authorized → harmless → do nothing." In a real SOC, the authorization status of a device **never** cancels incident response — you respond first and verify authorization second (the pentest box could be stolen, or an insider using it as cover).
+**Why it's wrong:** "True Positive, Critical, **no action**" is a logical contradiction. The model latched onto the word *pentesting* and reasoned "authorized  harmless  do nothing." In a real SOC, the authorization status of a device **never** cancels incident response — you respond first and verify authorization second (the pentest box could be stolen, or an insider using it as cover).
 
 **Root cause:** small models (3B parameters) struggle to keep independent reasoning axes separate. *Attribution* (who is doing it), *severity* (potential impact), and *response* (what to do) got collapsed into one judgment. The original prompt invited the model to reason about authorization — so it did, incorrectly.
 
@@ -85,8 +85,8 @@ Full case study: [../triage-walkthroughs/02-false-positive-anonymous-logon.md](.
 
 | Claim | Verdict from this lab |
 |---|---|
-| "AI can triage SOC alerts" | ✅ True — fast, structured, useful |
-| "AI can triage SOC alerts *autonomously*" | ❌ Not in 2026 — it needs tight guardrails and human review |
-| "Prompt engineering is a security control" | ✅ Demonstrated — the same input flips from wrong to right based on prompt constraints |
+| "AI can triage SOC alerts" |  True — fast, structured, useful |
+| "AI can triage SOC alerts *autonomously*" |  Not in 2026 — it needs tight guardrails and human review |
+| "Prompt engineering is a security control" |  Demonstrated — the same input flips from wrong to right based on prompt constraints |
 
 **The architecture takeaway:** build AI triage as a *human-in-the-loop accelerator*, not a replacement. The LLM drafts the verdict; the analyst catches what the LLM can't. That is the honest, defensible design — and it's what this whole repo demonstrates with working evidence.

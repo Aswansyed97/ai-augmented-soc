@@ -4,14 +4,14 @@
 
 ```mermaid
 flowchart TD
-    A["🔴 Kali Linux — Attacker"] -->|"Password Spray (NetExec/SMB :445)"| B["🖥️ DC01 — Domain Controller<br/>Windows Server 2022 · lab.local"]
-    B -->|"Security + Sysmon logs"| C["📡 Splunk Universal Forwarder"]
-    C -->|":9997"| D["🟢 Splunk Enterprise<br/>Ubuntu Server 24.04"]
-    D -->|"Scheduled SPL detection"| E["🚨 Triggered Alert<br/>(MITRE-mapped)"]
-    E -->|"REST API :8089 (oneshot)"| F["🐍 triage_live.py"]
-    F -->|"Grounded, rule-based prompt"| G["🧠 Ollama · llama3.2<br/>(local, free)"]
-    G -->|"VERDICT / SEVERITY / ACTION"| H["📋 Triage Report"]
-    H -.->|"reviews & overrides"| I["👤 SOC Analyst"]
+    A[" Kali Linux — Attacker"] -->|"Password Spray (NetExec/SMB :445)"| B[" DC01 — Domain Controller<br/>Windows Server 2022 · lab.local"]
+    B -->|"Security + Sysmon logs"| C[" Splunk Universal Forwarder"]
+    C -->|":9997"| D[" Splunk Enterprise<br/>Ubuntu Server 24.04"]
+    D -->|"Scheduled SPL detection"| E[" Triggered Alert<br/>(MITRE-mapped)"]
+    E -->|"REST API :8089 (oneshot)"| F[" triage_live.py"]
+    F -->|"Grounded, rule-based prompt"| G[" Ollama · llama3.2<br/>(local, free)"]
+    G -->|"VERDICT / SEVERITY / ACTION"| H[" Triage Report"]
+    H -.->|"reviews & overrides"| I[" SOC Analyst"]
 ```
 
 ## Data flow, end to end

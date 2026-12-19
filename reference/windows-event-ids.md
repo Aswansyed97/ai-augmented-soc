@@ -48,7 +48,7 @@ A failed logon (4625) carries a status code explaining *why* it failed. The **Su
 | Code | Meaning | What it tells the analyst |
 |---|---|---|
 | `0xC0000064` | User name does not exist | Attacker is **guessing usernames** (enumeration) |
-| `0xC000006A` | Wrong password | The username is **valid** — attacker just missed the password ⚠️ |
+| `0xC000006A` | Wrong password | The username is **valid** — attacker just missed the password  |
 | `0xC0000234` | Account locked out | Lockout policy triggered (possible DoS, or noisy brute force) |
 | `0xC0000072` | Account disabled | Hit a disabled account |
 | `0xC0000070` | Workstation restriction | Logon not allowed from that machine |

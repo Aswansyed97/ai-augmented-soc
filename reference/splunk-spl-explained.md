@@ -34,9 +34,9 @@ DC01 (Windows)  ──►  Universal Forwarder  ──►  Splunk Indexer  ─�
 An SPL query reads **left to right**, and the pipe character `|` passes results from one command into the next — exactly like a Unix pipe.
 
 ```spl
-index=windows EventCode=4625 host=DC01    ← Step 1: FILTER (find matching events)
-| stats count by src                       ← Step 2: TRANSFORM (summarize them)
-| where count > 5                           ← Step 3: FILTER the summary
+index=windows EventCode=4625 host=DC01     Step 1: FILTER (find matching events)
+| stats count by src                        Step 2: TRANSFORM (summarize them)
+| where count > 5                            Step 3: FILTER the summary
 ```
 
 - **Before the first pipe** = your search filter (which events to retrieve).
@@ -55,7 +55,7 @@ These are `key=value` pairs that select which events to pull. All of them combin
 | `sourcetype=WinEventLog` | Only events of this data format. | `sourcetype=WinEventLog` |
 | `EventCode=4625` | Only Windows events with ID 4625 (a failed logon). | `EventCode=4625` |
 | `Account_Name="wayne"` | Only events where the `Account_Name` field equals `wayne`. | `Account_Name="wayne"` |
-| `Account_Name!="-"` | NOT equal to `-`. (⚠️ behaves unexpectedly on multi-valued fields — see §7.) | `Account_Name!="-"` |
+| `Account_Name!="-"` | NOT equal to `-`. ( behaves unexpectedly on multi-valued fields — see §7.) | `Account_Name!="-"` |
 
 > **Why scope matters:** `index=windows EventCode=4625` is fast because Splunk only scans the windows index. A bare search like `*` scans everything and is slow and expensive.
 
@@ -86,9 +86,9 @@ Format: `stats <function>(<field>) [as <newname>] by <grouping field>`
 
 | Function | What it computes | Example |
 |---|---|---|
-| `count` | How many events | `stats count by src` → events per source IP |
-| `dc(field)` | **Distinct count** — how many *unique* values | `dc(Account_Name)` → how many different accounts |
-| `values(field)` | The **list** of unique values (multi-value result) | `values(Account_Name)` → all account names seen |
+| `count` | How many events | `stats count by src`  events per source IP |
+| `dc(field)` | **Distinct count** — how many *unique* values | `dc(Account_Name)`  how many different accounts |
+| `values(field)` | The **list** of unique values (multi-value result) | `values(Account_Name)`  all account names seen |
 
 ### `by` — grouping
 
@@ -137,8 +137,8 @@ This is the gotcha that broke the first version of our detection:
 
 ```spl
 | stats values(Account_Name) as all_names by src
-| eval accounts=mvfilter(all_names!="-")   ← strip the blank subject value
-| eval users_hit=mvcount(accounts)         ← count the real accounts
+| eval accounts=mvfilter(all_names!="-")    strip the blank subject value
+| eval users_hit=mvcount(accounts)          count the real accounts
 ```
 
 ---
@@ -161,7 +161,7 @@ This is the gotcha that broke the first version of our detection:
 
 | Command | What it does |
 |---|---|
-| `table f1, f2, f3` | Show only these fields as clean columns | 
+| `table f1, f2, f3` | Show only these fields as clean columns |
 | `sort -count` | Sort descending by `count` (the `-` means descending; no `-` = ascending) |
 | `sort _time` | Sort by event time (oldest first) |
 | `head 10` | Keep only the first 10 results |

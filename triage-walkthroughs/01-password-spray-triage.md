@@ -50,8 +50,8 @@ index=* src="<attacker>" earliest=-24h
 ```spl
 index=windows EventCode=4624 src="<attacker>" Account_Name!="ANONYMOUS LOGON" earliest=-24h
 ```
-> `4624` = successful logon. Any real result here from an attacker IP → **declare an incident.**
-> ⚠️ Always exclude `ANONYMOUS LOGON` — see [02-false-positive-anonymous-logon.md](02-false-positive-anonymous-logon.md).
+> `4624` = successful logon. Any real result here from an attacker IP  **declare an incident.**
+>  Always exclude `ANONYMOUS LOGON` — see [02-false-positive-anonymous-logon.md](02-false-positive-anonymous-logon.md).
 
 ## Step 5 — Classify
 
@@ -62,11 +62,11 @@ index=windows EventCode=4624 src="<attacker>" Account_Name!="ANONYMOUS LOGON" ea
 | Source is a scheduled scanner on a maintenance window | **Benign True Positive** |
 | One employee mistyping their own password | **False Positive** |
 
-This case → **True Positive.** No real successful logon found.
+This case  **True Positive.** No real successful logon found.
 
 ## Step 6 — Decide & Document
 
-**Escalation rule:** target is a Domain Controller (crown-jewel asset) → escalate to L2 even without confirmed compromise, because the attacker is *targeting critical infrastructure*.
+**Escalation rule:** target is a Domain Controller (crown-jewel asset)  escalate to L2 even without confirmed compromise, because the attacker is *targeting critical infrastructure*.
 
 ### Example ticket
 
