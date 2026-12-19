@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-triage_live.py — AI-Augmented SOC triage bridge.
+triage_live.py - AI-Augmented SOC triage bridge.
 
 Pulls live detections from Splunk's REST API, then sends each one to a
 locally-hosted LLM (via Ollama) for Tier-1 triage. The model returns a
@@ -26,16 +26,18 @@ import urllib.request
 import urllib.parse
 
 # === CONFIG (secrets via environment variables) ===
-SPLUNK_URL  = os.getenv("SPLUNK_URL", "https://127.0.0.1:8089")
-SPLUNK_USER = os.getenv("SPLUNK_USER", "admin")
-SPLUNK_PASS = os.getenv("SPLUNK_PASS")        # never hardcode a password
-OLLAMA_URL  = os.getenv("OLLAMA_URL", "http://localhost:11434/api/generate")
-MODEL       = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
+SPLUNK_URL   = os.getenv("SPLUNK_URL", "https://127.0.0.1:8089")
+SPLUNK_USER  = os.getenv("SPLUNK_USER", "admin")
+SPLUNK_PASS  = os.getenv("SPLUNK_PASS")          # never hardcode a password
+OLLAMA_URL   = os.getenv("OLLAMA_URL", "http://localhost:11434/api/generate")
+MODEL        = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
+HTTP_TIMEOUT = int(os.getenv("HTTP_TIMEOUT", "120"))  # seconds; stops a hung call blocking forever
+MAX_ACCOUNTS = 20                                       # cap the account list sent to the model
 
 if not SPLUNK_PASS:
     raise SystemExit("[!] Set SPLUNK_PASS in your environment first:  export SPLUNK_PASS='...'")
 
-# Asset inventory — ground-truth context so the LLM understands the hosts
+# Asset inventory - ground-truth context so the LLM understands the hosts
 # it is reasoning about. (Lab IPs; swap for your own.)
 KNOWN_ASSETS = {
     "10.0.0.10": "Splunk server (Ubuntu) - internal infrastructure",
@@ -43,52 +45,37 @@ KNOWN_ASSETS = {
     "10.0.0.30": "Kali Linux - penetration testing workstation (lab)",
 }
 
-# === STEP 1: Ask Splunk for current password-spray detections ===
-spl = '''search index=windows EventCode=4625 host=DC01 earliest=-60m
+# The detection we triage. Pulled live, not hardcoded.
+SPL = '''search index=windows EventCode=4625 host=DC01 earliest=-60m
 | stats values(Account_Name) as all_names by src
 | eval accounts=mvfilter(all_names!="-")
 | eval users_hit=mvcount(accounts)
 | where users_hit > 3'''
 
-# Splunk ships with a self-signed cert in a lab. In production, verify it.
-ctx = ssl.create_default_context()
-ctx.check_hostname = False
-ctx.verify_mode = ssl.CERT_NONE
 
-auth = base64.b64encode(f"{SPLUNK_USER}:{SPLUNK_PASS}".encode()).decode()
+def run_splunk_search(spl):
+    """Run an SPL search via the REST API and return the results list."""
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE  # lab self-signed cert; verify in production
+    auth = base64.b64encode(f"{SPLUNK_USER}:{SPLUNK_PASS}".encode()).decode()
+    data = urllib.parse.urlencode({
+        "search": spl,
+        "exec_mode": "oneshot",
+        "output_mode": "json",
+    }).encode()
+    req = urllib.request.Request(
+        f"{SPLUNK_URL}/services/search/jobs",
+        data=data,
+        headers={"Authorization": f"Basic {auth}"},
+    )
+    with urllib.request.urlopen(req, context=ctx, timeout=HTTP_TIMEOUT) as r:
+        return json.loads(r.read()).get("results", [])
 
-# exec_mode=oneshot runs the search synchronously and returns results in one call
-data = urllib.parse.urlencode({
-    "search": spl,
-    "exec_mode": "oneshot",
-    "output_mode": "json",
-}).encode()
 
-req = urllib.request.Request(
-    f"{SPLUNK_URL}/services/search/jobs",
-    data=data,
-    headers={"Authorization": f"Basic {auth}"},
-)
-
-print("[*] Querying Splunk for live detections...")
-with urllib.request.urlopen(req, context=ctx) as r:
-    splunk_result = json.loads(r.read())
-
-results = splunk_result.get("results", [])
-if not results:
-    print("[+] No active detections. All clear.")
-    raise SystemExit(0)
-
-print(f"[!] {len(results)} detection(s) found. Sending to AI...\n")
-
-# === STEP 2: For the detection, build the alert context and triage ===
-row = results[0]
-src = row.get("src", "unknown")
-accounts = row.get("accounts", "")
-users_hit = row.get("users_hit", "0")
-asset_context = KNOWN_ASSETS.get(src, "UNKNOWN host - not in asset inventory")
-
-prompt = f"""You are a Tier-1 SOC analyst at a real company. Triage the alert below.
+def build_prompt(facts):
+    """Build the grounded, rule-based triage prompt from alert facts."""
+    return f"""You are a Tier-1 SOC analyst at a real company. Triage the alert below.
 
 CRITICAL RULES (apply in strict order, do not skip):
 1. A True Positive ALWAYS requires action. "No action" is never acceptable for a True Positive.
@@ -111,18 +98,70 @@ ALERT FACTS:
 - Detection: Password Spray - DC01 SMB
 - Event: 4625 (Windows FAILED logon)
 - Target host: DC01
-- Accounts targeted: {accounts}
-- Source IP: {src}
-- Source context: {asset_context}
-- Activity: {users_hit} distinct accounts failed within 60 minutes
+- Accounts targeted: {facts['accounts']}
+- Source IP: {facts['src']}
+- Source context: {facts['asset_context']}
+- Activity: {facts['users_hit']} distinct accounts failed within 60 minutes
 """
 
-payload = json.dumps({"model": MODEL, "prompt": prompt, "stream": False}).encode()
-ai_req = urllib.request.Request(
-    OLLAMA_URL, data=payload, headers={"Content-Type": "application/json"}
-)
-with urllib.request.urlopen(ai_req) as r:
-    ai = json.loads(r.read())
 
-print(f"===== AI TRIAGE REPORT (src={src}) =====\n")
-print(ai["response"])
+def triage(facts):
+    """Send one alert to the local LLM and return its text verdict."""
+    payload = json.dumps({
+        "model": MODEL,
+        "prompt": build_prompt(facts),
+        "stream": False,
+    }).encode()
+    req = urllib.request.Request(
+        OLLAMA_URL, data=payload, headers={"Content-Type": "application/json"}
+    )
+    with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as r:
+        return json.loads(r.read())["response"]
+
+
+def normalize_accounts(raw):
+    """Splunk may return a multivalue field as a list or a newline string. Normalize + cap it."""
+    if isinstance(raw, list):
+        acct_list = raw
+    else:
+        acct_list = [a for a in str(raw).split("\n") if a]
+    shown = acct_list[:MAX_ACCOUNTS]
+    extra = len(acct_list) - len(shown)
+    text = ", ".join(shown) + (f" (+{extra} more)" if extra > 0 else "")
+    return text, len(acct_list)
+
+
+def main():
+    print("[*] Querying Splunk for live detections...")
+    try:
+        results = run_splunk_search(SPL)
+    except Exception as e:
+        raise SystemExit(f"[!] Splunk query failed: {e}")
+
+    if not results:
+        print("[+] No active detections. All clear.")
+        return
+
+    print(f"[!] {len(results)} detection(s) found. Triaging each...\n")
+
+    for i, row in enumerate(results, 1):
+        src = row.get("src", "unknown")
+        accounts, count = normalize_accounts(row.get("accounts", ""))
+        facts = {
+            "src": src,
+            "accounts": accounts,
+            "users_hit": row.get("users_hit", str(count)),
+            "asset_context": KNOWN_ASSETS.get(src, "UNKNOWN host - not in asset inventory"),
+        }
+        try:
+            verdict = triage(facts)
+        except Exception as e:
+            print(f"[!] AI triage failed for {src}: {e}\n")
+            continue
+        print(f"===== AI TRIAGE REPORT {i}/{len(results)} (src={src}) =====\n")
+        print(verdict)
+        print("\n" + "=" * 50 + "\n")
+
+
+if __name__ == "__main__":
+    main()

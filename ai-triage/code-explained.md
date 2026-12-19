@@ -107,14 +107,19 @@ if not results:
 ## Part 3 — Building the grounded prompt
 
 ```python
-row = results[0]
-src = row.get("src", "unknown")
-accounts = row.get("accounts", "")
-users_hit = row.get("users_hit", "0")
-asset_context = KNOWN_ASSETS.get(src, "UNKNOWN host - not in asset inventory")
+for i, row in enumerate(results, 1):
+    src = row.get("src", "unknown")
+    accounts, count = normalize_accounts(row.get("accounts", ""))
+    facts = {
+        "src": src,
+        "accounts": accounts,
+        "users_hit": row.get("users_hit", str(count)),
+        "asset_context": KNOWN_ASSETS.get(src, "UNKNOWN host - not in asset inventory"),
+    }
 ```
 
-- Pull the fields out of the Splunk result row: the source IP, the targeted accounts, the count.
+- The script **loops over every detection**, not just the first — if two different IPs are spraying, both get triaged.
+- `normalize_accounts()` handles the fact that Splunk may return the account list as a JSON array or a newline string, and **caps it** (`MAX_ACCOUNTS`) so a huge list can't bloat the prompt.
 - Look the source IP up in `KNOWN_ASSETS` to get its description. `.get(src, default)` returns the default if the IP isn't in the inventory — so an unknown attacker IP is flagged as `UNKNOWN host`, which is itself useful signal.
 
 ```python
@@ -156,6 +161,13 @@ print(ai["response"])
 - `json.loads(r.read())` parses the reply; `ai["response"]` is the model's text — the triage verdict we print.
 
 ---
+
+## Timeouts and error handling
+
+Every `urlopen` call passes `timeout=HTTP_TIMEOUT`, so a hung Splunk or Ollama call fails with an
+error instead of blocking the script forever. The Splunk call and each triage call are wrapped in
+`try/except`: if Splunk is down the script exits with a clear message, and if the model fails on
+one detection it logs it and moves on to the next instead of crashing the whole run.
 
 ## Why only the standard library?
 

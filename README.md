@@ -176,6 +176,25 @@ If I'd escalated on the raw count I'd have been wrong. The lesson: always exclud
 - Alert on distinct-account failures per source IP (the detection above)
 - Keep Domain Controllers off general SMB exposure
 
+## Known limitations and production hardening
+
+This is a lab tool, and I built it to the scale a lab needs. It does a few things I'd change
+before it went anywhere near real traffic, and I'm listing them here deliberately rather than
+pretending they don't exist:
+
+- **LLM inference is the main latency.** `stream=False` waits for the whole response, and a cold
+  model load adds startup time. For one alert that's fine; at volume you'd keep the model warm in
+  a persistent service and stream the output.
+- **Blocking, broad Splunk search.** The `oneshot` search pulls the last 60 minutes and
+  `stats values()` can get heavy on high-volume data. A real deployment would run bounded,
+  bucketed searches on a schedule.
+- **No batching/concurrency.** It triages detections one at a time. At scale you'd process them
+  concurrently with a bounded worker pool.
+
+What I did fix, because it mattered even at lab scale: added HTTP timeouts so a hung Splunk or
+Ollama call can't block forever, made it loop over every detection instead of just the first,
+and capped the account list going into the prompt.
+
 ## What's next
 
 - BloodHound / SharpHound enumeration (T1087), the recon step before privilege escalation
