@@ -1,0 +1,22 @@
+// ============================================================
+// SOC Analyst Triage Pivots
+// The bread-and-butter searches to run on ANY alert.
+// Replace <SRC_IP> with the suspicious source IP from the alert.
+// ============================================================
+
+// --- Pivot 1: "What else is this source doing?" ---
+// Zoom out: every data source, host, and event code tied to the IP.
+index=* src="<SRC_IP>" earliest=-24h
+| stats count by sourcetype, host, EventCode
+| sort -count
+
+// --- Pivot 2: "Did they succeed anywhere?" ---
+// 4624 = successful logon. Anything here from an attacker IP = escalate.
+// CRITICAL: exclude ANONYMOUS LOGON or SMB session noise looks like a breach.
+index=windows EventCode=4624 src="<SRC_IP>" Account_Name!="ANONYMOUS LOGON" Account_Name!="SYSTEM" earliest=-24h
+| table _time, Account_Name, Logon_Type, Workstation_Name, src
+| sort _time
+
+// --- Pivot 3: Account lockouts caused by the activity ---
+index=windows EventCode=4740 earliest=-24h
+| stats count by Account_Name, src
