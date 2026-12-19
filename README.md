@@ -182,6 +182,18 @@ EventCode=4624 Account_Name!="ANONYMOUS LOGON" Account_Name!="SYSTEM"
 
 ---
 
+## 📚 Learn the Fundamentals
+
+This repo is built to *teach*, not just to show off. Every command and concept used is explained from scratch — you don't need prior Splunk, Windows-logging, or Python knowledge to follow it:
+
+| Reference | What it explains |
+|---|---|
+| [**Splunk & SPL explained**](reference/splunk-spl-explained.md) | What Splunk is, how data flows in, and every SPL command used — `index`, `EventCode`, the pipe `\|`, `stats`, `dc()`, `values()`, `eval`, `mvfilter`, `mvcount`, `where`, `table`, `sort`, time ranges, and CIM fields |
+| [**Windows Event IDs**](reference/windows-event-ids.md) | The SOC analyst's event reference — 4624/4625/4776/4740, logon types, status/sub-status codes, and the ANONYMOUS LOGON trap |
+| [**The triage code explained**](ai-triage/code-explained.md) | `triage_live.py` line by line — the Splunk REST API, `oneshot` mode, Basic Auth, the grounded prompt, and the Ollama call |
+
+---
+
 ## 🎓 Skills Demonstrated
 
 - **SIEM engineering** — Splunk data onboarding, field extraction, SPL detection authoring, scheduled alerting with throttling to prevent alert fatigue
@@ -202,8 +214,10 @@ ai-augmented-soc/
 ├── detections/                ← attack detections (SPL + MITRE mapping)
 │   └── spl/                   ← raw, copy-pasteable SPL queries
 ├── ai-triage/                 ← the Python → LLM bridge
+│   └── code-explained.md      ← the triage script, line by line
 ├── triage-walkthroughs/       ← analyst triage playbooks & case studies
 ├── evaluation/                ← honest writeup of where the AI fails
+├── reference/                 ← learn-from-scratch guides (SPL, Windows events)
 └── screenshots/               ← evidence from the live lab
 ```
 

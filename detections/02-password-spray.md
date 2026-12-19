@@ -38,6 +38,8 @@ index=windows EventCode=4625 host=DC01 earliest=-60m
 | where users_hit > 3
 ```
 
+> 📘 New to SPL? Every command below is explained from scratch in [reference/splunk-spl-explained.md](../reference/splunk-spl-explained.md).
+
 ### Line-by-line
 
 | Clause | What it does |
