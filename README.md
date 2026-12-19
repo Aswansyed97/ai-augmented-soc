@@ -57,7 +57,7 @@ flowchart LR
 - [Triage walkthrough — working a spray alert like an analyst](triage-walkthroughs/01-password-spray-triage.md)
 - [Case study — the false positive that nearly fooled me](triage-walkthroughs/02-false-positive-anonymous-logon.md)
 - [Where the AI failed](evaluation/ai-failures.md)
-- Learn from scratch: [Splunk & SPL](reference/splunk-spl-explained.md) · [Windows event IDs](reference/windows-event-ids.md)
+- Learn from scratch: [every command explained](reference/commands-explained.md) · [Splunk & SPL](reference/splunk-spl-explained.md) · [Windows event IDs](reference/windows-event-ids.md)
 
 ## Walkthrough: password spray, start to finish
 
