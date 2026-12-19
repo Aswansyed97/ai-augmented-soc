@@ -1,10 +1,16 @@
-# AI-Augmented SOC
+<p align="center">
+  <img src="assets/banner.png" alt="AI-Augmented SOC" width="100%">
+</p>
 
-![SIEM](https://img.shields.io/badge/SIEM-Splunk%20Enterprise-black)
-![Attacker](https://img.shields.io/badge/attacker-Kali%20Linux-557C94)
-![LLM](https://img.shields.io/badge/triage-Ollama%20(local%20LLM)-000000)
-![Framework](https://img.shields.io/badge/mapped%20to-MITRE%20ATT%26CK-red)
-![License](https://img.shields.io/badge/license-MIT-blue)
+<p align="center">
+  <img src="https://img.shields.io/badge/SIEM-Splunk%20Enterprise-black" alt="Splunk">
+  <img src="https://img.shields.io/badge/attacker-Kali%20Linux-557C94" alt="Kali">
+  <img src="https://img.shields.io/badge/triage-Ollama%20(local%20LLM)-000000" alt="Ollama">
+  <img src="https://img.shields.io/badge/mapped%20to-MITRE%20ATT%26CK-red" alt="MITRE ATT&CK">
+  <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT">
+</p>
+
+# AI-Augmented SOC
 
 I built a home SOC lab that runs real Active Directory attacks, detects them in Splunk,
 and then hands each alert to a local LLM that triages it the way a Tier-1 analyst would.
