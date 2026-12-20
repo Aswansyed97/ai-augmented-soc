@@ -81,12 +81,54 @@ Full case study: [../triage-walkthroughs/02-false-positive-anonymous-logon.md](.
 
 ---
 
+## Finding #4 — Flipped its verdict on identical input
+
+This is the one that should make anyone think twice about autonomous triage.
+
+**Setup:** the BloodHound / AD enumeration alert (one account, `jsmith`, enumerating four privileged groups on DC01). I sent it through the pipeline, same model (`llama3.2:1b`), same prompt, same detection — twice.
+
+**First run:**
+
+```
+VERDICT: True Positive
+CONFIDENCE: High
+SEVERITY: Critical
+REASONING: The attacker is using BloodHound/SharpHound... mapping paths to Domain Admin.
+```
+
+**Second run (identical alert, if anything a stronger signal — 16 enumeration events vs 8):**
+
+```
+VERDICT: False Positive
+CONFIDENCE: High
+SEVERITY: Low
+REASONING: ...the event is more likely to be an anomaly or a false positive rather
+than an actual enumeration attempt.
+RECOMMENDED ACTION:
+- Immediately isolate the DC01 host and limit access to the Active Directory domain.
+```
+
+![AI flipped to False Positive](../screenshots/13-bloodhound-ai-triage.png)
+
+**Why it's wrong — three separate problems in one output:**
+
+1. **Non-determinism.** Same input, opposite verdict. A True Positive became a False Positive with no change in the facts. More events (16 vs 8) should raise suspicion, not lower it.
+2. **Uncalibrated confidence.** Both runs said `CONFIDENCE: High`. The model is equally confident when right and when wrong, so the confidence field carries no real information.
+3. **Self-contradiction.** The second run declared a False Positive, Low severity — then told me to *immediately isolate the Domain Controller*. The verdict and the recommended action disagree with each other. It's pattern-matching the shape of a SOC report, not reasoning about the case.
+
+**Root cause:** small models sample from a probability distribution. Even at the same settings, a borderline-framed decision can land on either side between runs. The grounded, rule-heavy prompt (Finding #2) narrows that distribution a lot, but it does not pin it to a single answer every time.
+
+**Mitigation adopted:** the AI verdict is a *draft*, never an auto-close. The analyst makes the final call, and the verdict field is treated as a suggestion to be checked, not a decision. The next step on the roadmap is an **evaluation harness that runs each alert N times and measures verdict stability** — a detection whose AI verdict flips run-to-run is one you never wire to automated response.
+
+---
+
 ## Conclusion
 
 | Claim | Verdict from this lab |
 |---|---|
 | "AI can triage SOC alerts" |  True — fast, structured, useful |
 | "AI can triage SOC alerts *autonomously*" |  Not in 2026 — it needs tight guardrails and human review |
+| "The same alert gives the same verdict every time" |  No — identical input flipped True Positive to False Positive between runs (Finding #4) |
 | "Prompt engineering is a security control" |  Demonstrated — the same input flips from wrong to right based on prompt constraints |
 
 **The architecture takeaway:** build AI triage as a *human-in-the-loop accelerator*, not a replacement. The LLM drafts the verdict; the analyst catches what the LLM can't. That is the honest, defensible design — and it's what this whole repo demonstrates with working evidence.

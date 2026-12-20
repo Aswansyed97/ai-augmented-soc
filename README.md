@@ -53,9 +53,11 @@ flowchart LR
 
 - [Chapter 1 — Brute force detection](detections/01-brute-force.md)
 - [Chapter 2 — Password spray detection + alerting](detections/02-password-spray.md)
+- [Chapter 3 — Active Directory enumeration / BloodHound](detections/03-bloodhound-enumeration.md)
 - [The AI triage bridge](ai-triage/) and [the code explained line by line](ai-triage/code-explained.md)
 - [Triage walkthrough — working a spray alert like an analyst](triage-walkthroughs/01-password-spray-triage.md)
 - [Case study — the false positive that nearly fooled me](triage-walkthroughs/02-false-positive-anonymous-logon.md)
+- [Triage walkthrough — BloodHound, and the AI verdict that flipped](triage-walkthroughs/03-bloodhound-triage.md)
 - [Where the AI failed](evaluation/ai-failures.md)
 - [Every Splunk search I ran, explained step by step](reference/splunk-searches-explained.md)
 - Learn from scratch: [every command explained](reference/commands-explained.md) · [Splunk & SPL](reference/splunk-spl-explained.md) · [Windows event IDs](reference/windows-event-ids.md)
@@ -141,6 +143,16 @@ prompt with hard rules that keep severity and attribution as separate decisions.
 logon. It's a failed logon. That's why the script never lets the model recall security facts,
 it only reasons over facts I feed it.
 
+**It flipped its verdict on identical input.** The clearest one. I ran the exact same BloodHound
+alert through the exact same model and prompt twice. First run: True Positive, Critical. Second
+run: False Positive, Low, with reasoning that contradicted itself and an action that still said
+"isolate the DC." Both runs stamped CONFIDENCE: High. A one-billion-parameter model is
+non-deterministic, and its confidence score is not calibrated to whether it's actually right.
+This is the single best argument for keeping a human analyst on the verdict instead of
+auto-closing on the model's call.
+
+![The AI flipped to False Positive on the same alert](screenshots/13-bloodhound-ai-triage.png)
+
 The full write-up, with the before and after, is in
 [evaluation/ai-failures.md](evaluation/ai-failures.md).
 
@@ -164,7 +176,7 @@ If I'd escalated on the raw count I'd have been wrong. The lesson: always exclud
 |---|---|---|
 | [Brute Force: Password Guessing](https://attack.mitre.org/techniques/T1110/001/) | T1110.001 | documented |
 | [Brute Force: Password Spraying](https://attack.mitre.org/techniques/T1110/003/) | T1110.003 | documented + alerting |
-| [Account Discovery](https://attack.mitre.org/techniques/T1087/002/) | T1087.002 | planned (BloodHound) |
+| [Account Discovery](https://attack.mitre.org/techniques/T1087/002/) | T1087.002 | done (BloodHound) |
 | [Kerberoasting](https://attack.mitre.org/techniques/T1558/003/) | T1558.003 | planned |
 | [AS-REP Roasting](https://attack.mitre.org/techniques/T1558/004/) | T1558.004 | planned |
 | [Pass-the-Hash](https://attack.mitre.org/techniques/T1550/002/) | T1550.002 | planned |
@@ -198,7 +210,6 @@ and capped the account list going into the prompt.
 
 ## What's next
 
-- BloodHound / SharpHound enumeration (T1087), the recon step before privilege escalation
 - Kerberoasting and AS-REP roasting
 - Pass-the-hash and lateral movement detection
 - An evaluation pass: run many attacks plus normal activity through the pipeline and score how

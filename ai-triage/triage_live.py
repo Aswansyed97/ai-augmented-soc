@@ -40,17 +40,33 @@ if not SPLUNK_PASS:
 # Asset inventory - ground-truth context so the LLM understands the hosts
 # it is reasoning about. (Lab IPs; swap for your own.)
 KNOWN_ASSETS = {
-    "10.0.0.10": "Splunk server (Ubuntu) - internal infrastructure",
-    "10.0.0.20": "DC01 - Domain Controller, Windows Server 2022",
-    "10.0.0.30": "Kali Linux - penetration testing workstation (lab)",
+    "192.168.56.10": "Splunk server (Ubuntu) - internal infrastructure",
+    "192.168.56.20": "DC01 - Domain Controller, Windows Server 2022",
+    "192.168.56.50": "Kali Linux - penetration testing workstation (lab)",
 }
 
-# The detection we triage. Pulled live, not hardcoded.
-SPL = '''search index=windows EventCode=4625 host=DC01 earliest=-60m
+# ============================================================
+# DETECTIONS - each one has an SPL query and a prompt builder
+# ============================================================
+
+DETECTIONS = [
+    {
+        "name": "Password Spray",
+        "spl": '''search index=windows EventCode=4625 host=DC01 earliest=-60m
 | stats values(Account_Name) as all_names by src
 | eval accounts=mvfilter(all_names!="-")
 | eval users_hit=mvcount(accounts)
-| where users_hit > 3'''
+| where users_hit > 3''',
+        "prompt_builder": "build_password_spray_prompt",
+    },
+    {
+        "name": "AD Enumeration (BloodHound)",
+        "spl": '''search index=windows EventCode=4799 host=DC01 earliest=-60m
+| stats count dc(Group_Name) as unique_groups values(Group_Name) as groups_hit by Account_Name
+| where count >= 5''',
+        "prompt_builder": "build_bloodhound_prompt",
+    },
+]
 
 
 def run_splunk_search(spl):
@@ -73,8 +89,8 @@ def run_splunk_search(spl):
         return json.loads(r.read()).get("results", [])
 
 
-def build_prompt(facts):
-    """Build the grounded, rule-based triage prompt from alert facts."""
+def build_password_spray_prompt(facts):
+    """Build the grounded, rule-based triage prompt for a password spray alert."""
     return f"""You are a Tier-1 SOC analyst at a real company. Triage the alert below.
 
 CRITICAL RULES (apply in strict order, do not skip):
@@ -105,11 +121,45 @@ ALERT FACTS:
 """
 
 
-def triage(facts):
+def build_bloodhound_prompt(facts):
+    """Build the grounded, rule-based triage prompt for a BloodHound enumeration alert."""
+    return f"""You are a Tier-1 SOC analyst at a real company. Triage the alert below.
+
+CRITICAL RULES (apply in strict order, do not skip):
+1. A True Positive ALWAYS requires action. "No action" is never acceptable for a True Positive.
+2. Mass group enumeration (querying 5+ security groups in minutes) is a hallmark of attacker
+   reconnaissance tools like BloodHound/SharpHound. It is NOT normal admin behavior.
+3. Severity is ALWAYS High or Critical for AD enumeration because the attacker is mapping paths
+   to Domain Admin. If they find one, they will escalate privileges and own the entire domain.
+4. Even if the account appears to be a regular user, the account is likely COMPROMISED and being
+   used by an attacker. Regular users do not enumerate security groups programmatically.
+5. MITRE ATT&CK technique: T1087.002 (Account Discovery: Domain Account).
+6. Use ONLY the facts provided. Do not invent details.
+
+Respond in EXACTLY this format:
+VERDICT: (True Positive / False Positive / Benign True Positive)
+CONFIDENCE: (High / Medium / Low)
+SEVERITY: (Critical / High / Medium / Low)
+REASONING: (2-3 sentences focused on what the attacker is doing and why it matters)
+RECOMMENDED ACTION: (Must include: (a) immediate containment step, (b) investigation step, (c) notification step. Never "None.")
+
+ALERT FACTS:
+- Detection: AD Enumeration - Possible BloodHound/SharpHound
+- Event: 4799 (Security-enabled group membership enumeration)
+- Target host: DC01 (Domain Controller)
+- Account performing enumeration: {facts['account']}
+- Total enumeration events: {facts['count']}
+- Unique groups queried: {facts['unique_groups']}
+- Groups hit: {facts['groups_hit']}
+- Activity: Single account queried {facts['unique_groups']} distinct security groups in rapid succession
+"""
+
+
+def triage(prompt):
     """Send one alert to the local LLM and return its text verdict."""
     payload = json.dumps({
         "model": MODEL,
-        "prompt": build_prompt(facts),
+        "prompt": prompt,
         "stream": False,
     }).encode()
     req = urllib.request.Request(
@@ -131,36 +181,75 @@ def normalize_accounts(raw):
     return text, len(acct_list)
 
 
+def normalize_groups(raw):
+    """Normalize multivalue group names from Splunk."""
+    if isinstance(raw, list):
+        return ", ".join(raw)
+    return str(raw).replace("\n", ", ")
+
+
+# Map detection names to their prompt builder functions
+PROMPT_BUILDERS = {
+    "build_password_spray_prompt": build_password_spray_prompt,
+    "build_bloodhound_prompt": build_bloodhound_prompt,
+}
+
+
 def main():
-    print("[*] Querying Splunk for live detections...")
-    try:
-        results = run_splunk_search(SPL)
-    except Exception as e:
-        raise SystemExit(f"[!] Splunk query failed: {e}")
+    total_detections = 0
 
-    if not results:
-        print("[+] No active detections. All clear.")
-        return
+    for detection in DETECTIONS:
+        name = detection["name"]
+        print(f"[*] Checking: {name}...")
 
-    print(f"[!] {len(results)} detection(s) found. Triaging each...\n")
-
-    for i, row in enumerate(results, 1):
-        src = row.get("src", "unknown")
-        accounts, count = normalize_accounts(row.get("accounts", ""))
-        facts = {
-            "src": src,
-            "accounts": accounts,
-            "users_hit": row.get("users_hit", str(count)),
-            "asset_context": KNOWN_ASSETS.get(src, "UNKNOWN host - not in asset inventory"),
-        }
         try:
-            verdict = triage(facts)
+            results = run_splunk_search(detection["spl"])
         except Exception as e:
-            print(f"[!] AI triage failed for {src}: {e}\n")
+            print(f"[!] Splunk query failed for {name}: {e}\n")
             continue
-        print(f"===== AI TRIAGE REPORT {i}/{len(results)} (src={src}) =====\n")
-        print(verdict)
-        print("\n" + "=" * 50 + "\n")
+
+        if not results:
+            print(f"[+] {name}: No active detections.\n")
+            continue
+
+        print(f"[!] {name}: {len(results)} detection(s) found. Triaging...\n")
+        builder = PROMPT_BUILDERS[detection["prompt_builder"]]
+
+        for i, row in enumerate(results, 1):
+            total_detections += 1
+
+            # Build facts based on detection type
+            if detection["prompt_builder"] == "build_password_spray_prompt":
+                src = row.get("src", "unknown")
+                accounts, count = normalize_accounts(row.get("accounts", ""))
+                facts = {
+                    "src": src,
+                    "accounts": accounts,
+                    "users_hit": row.get("users_hit", str(count)),
+                    "asset_context": KNOWN_ASSETS.get(src, "UNKNOWN host - not in asset inventory"),
+                }
+            elif detection["prompt_builder"] == "build_bloodhound_prompt":
+                facts = {
+                    "account": row.get("Account_Name", "unknown"),
+                    "count": row.get("count", "0"),
+                    "unique_groups": row.get("unique_groups", "0"),
+                    "groups_hit": normalize_groups(row.get("groups_hit", "")),
+                }
+
+            try:
+                prompt = builder(facts)
+                verdict = triage(prompt)
+            except Exception as e:
+                print(f"[!] AI triage failed for {name} #{i}: {e}\n")
+                continue
+
+            label = facts.get("src", facts.get("account", "unknown"))
+            print(f"===== AI TRIAGE REPORT: {name} #{i} ({label}) =====\n")
+            print(verdict)
+            print("\n" + "=" * 55 + "\n")
+
+    if total_detections == 0:
+        print("[+] All clear - no active detections across all checks.")
 
 
 if __name__ == "__main__":
