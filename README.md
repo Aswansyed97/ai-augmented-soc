@@ -12,14 +12,18 @@
 
 # AI-Augmented SOC
 
-I built a home SOC lab that runs real Active Directory attacks, detects them in Splunk,
-and then hands each alert to a local LLM that triages it the way a Tier-1 analyst would.
-The point I was testing: can an LLM actually do SOC triage, or does it just sound like it can?
+Most "AI for security" demos show you the model getting it right and stop there. The part that
+actually matters is what happens when it's confidently wrong.
 
-The answer turned out to be "both," and that's what most of this repo documents. The model
-produces a clean verdict in seconds, but it also made confident, dangerous mistakes until I
-constrained it properly. I kept the failures in instead of hiding them, because catching them
-is the part that mattered.
+So I built a home SOC lab to find out. It runs real Active Directory attacks — brute force,
+password spraying, BloodHound enumeration — catches them in Splunk, and hands each alert to a
+local LLM that triages it like a Tier-1 analyst. One question drove the build: can an LLM
+actually do SOC triage, or does it just sound like it can?
+
+Both, as it turns out. The model returns a clean verdict in seconds. It also hallucinated a core
+Windows event ID, tagged a critical alert as "no action needed," and flipped its verdict on
+identical input between two runs. Every one of those failures is still in this repo, documented.
+Catching them is the skill this whole project is really about.
 
 > **Scope:** everything here was run against machines I own, on an isolated lab network, for
 > learning and defensive research. The IP addresses and passwords in screenshots are throwaway
