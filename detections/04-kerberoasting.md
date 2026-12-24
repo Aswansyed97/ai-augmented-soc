@@ -151,6 +151,91 @@ The attacker didn't need a single exploit. They used:
 
 Every step used the network exactly as it was designed to work. That is what makes this attack chain so effective and so hard to catch without purpose-built detections.
 
+### Testing the break-in — what I actually ran
+
+The theoretical attack tree above is nice, but I wanted to prove it. So I took both credential sets and pushed them as far as they would go.
+
+**Step 1: Share enumeration — comparing access levels**
+
+```bash
+# What can svc_sqldb see?
+nxc smb 192.168.x.x -u svc_sqldb -p 'Password123' --shares
+
+# What can jsmith see?
+nxc smb 192.168.x.x -u jsmith -p 'Password1' --shares
+```
+
+| Account | Authentication | ADMIN$ / C$ access | Pwn3d! |
+|---|---|---|---|
+| `svc_sqldb` | Succeeded | No | No |
+| `jsmith` | Succeeded | READ,WRITE | Yes |
+
+This was the first surprise. The service account I just cracked had no admin shares — it's a standard service account with limited privileges. But `jsmith` — the "regular" user brute-forced back in Chapter 1 — has full admin share access and `Pwn3d!` status. That means jsmith has local administrator or Domain Admin-level privileges on the DC. A massive misconfiguration that BloodHound should have flagged (and would have, if I'd looked more carefully at the Chapter 3 output).
+
+**Step 2: Credential dumping — secretsdump**
+
+`impacket-secretsdump` performs a DCSync attack: it impersonates a domain controller and asks the real DC to replicate all password hashes. This requires Replicating Directory Changes privileges — typically only Domain Admins have this.
+
+```bash
+# Try with svc_sqldb first
+impacket-secretsdump lab.local/svc_sqldb:'Password123'@192.168.x.x
+
+# Result: ACCESS DENIED
+# "rpc_s_access_denied" and "ERROR_DS_DRA_BAD_DN"
+# svc_sqldb doesn't have replication rights — expected for a service account
+```
+
+```bash
+# Try with jsmith
+impacket-secretsdump lab.local/jsmith:'Password1'@192.168.x.x
+
+# Result: FULL SUCCESS — every hash in the domain
+```
+
+| Flag | Purpose |
+|---|---|
+| `lab.local/jsmith:'Password1'` | Domain credentials with DCSync privileges |
+| `@192.168.x.x` | The Domain Controller to dump |
+
+The jsmith dump returned everything:
+
+| What was dumped | What it means |
+|---|---|
+| **SAM hashes** | Local accounts on the DC itself (Administrator, Guest) |
+| **LSA Secrets** | Machine account keys, DPAPI master keys |
+| **NTDS.DIT (via DRSUAPI)** | Every single domain account hash — Administrator, krbtgt, all users, all service accounts, all machine accounts |
+
+**Step 3: Analyzing the dump — what the hashes revealed**
+
+Three findings jumped out of the secretsdump output:
+
+**Finding 1: Password reuse across accounts.** Multiple accounts shared the same NTLM hash as the domain Administrator account. Same hash = same password. In a production domain, this means compromising any one of those accounts gives you the Administrator password — and an attacker with hashcat will spot the duplicates immediately.
+
+**Finding 2: The krbtgt hash was dumped.** The `krbtgt` account is special — it's the key that signs every Kerberos ticket in the domain. With this hash, an attacker can forge Golden Tickets: self-signed TGTs that grant access to anything in the domain, as any user, with any group membership. Golden Tickets survive password resets for every other account. The only remediation is resetting the krbtgt password twice (Active Directory keeps both the current and previous krbtgt key), which invalidates every existing Kerberos ticket in the domain and forces every user and service to re-authenticate.
+
+**Finding 3: jsmith was Domain Admin-equivalent all along.** The fact that secretsdump succeeded with jsmith means this account has DCSync rights — typically granted only to Domain Admins, Enterprise Admins, or accounts explicitly granted Replicating Directory Changes. This means the entire Kerberoasting exercise, while valid as a technique, was unnecessary for this specific intrusion: the attacker could have gone straight from the Chapter 1 brute force to full domain compromise. That's a realistic finding — in real penetration tests, you often discover after the fact that an earlier foothold was more powerful than you realized.
+
+### What the full compromise looks like
+
+```
+Chapter 1: Brute force jsmith's password
+  ├── [Direct path — discovered after the fact]
+  │     └── jsmith has DA-equivalent rights (misconfiguration)
+  │           └── secretsdump: full NTDS.DIT dump
+  │                 ├── Every account hash in the domain
+  │                 ├── krbtgt hash → Golden Ticket (persistent access)
+  │                 └── Password reuse detected across multiple accounts
+  │
+  └── [Attack path as executed]
+        ├── Chapter 2: Password spray (same goal, stealthier)
+        ├── Chapter 3: BloodHound AD enumeration (map the domain)
+        └── Chapter 4: Kerberoast svc_sqldb
+              ├── svc_sqldb cracked, but limited privileges
+              └── Pivot back to jsmith → secretsdump → game over
+```
+
+The lesson: **the first compromised account might already be the keys to the kingdom.** An attacker who runs secretsdump early — before bothering with Kerberoasting — would have owned this domain in two steps instead of four.
+
 ### Kill chain summary: Chapters 1 through 4
 
 | Chapter | ATT&CK technique | What the attacker gained | Detection signal |
@@ -159,8 +244,9 @@ Every step used the network exactly as it was designed to work. That is what mak
 | 2 — Password spray | T1110.003 | Same goal, stealthier method: low-and-slow across many accounts | EventCode 4625, many accounts from one source |
 | 3 — BloodHound | T1087.002 | Domain map: who has admin, where the trusts are, shortest path to DA | EventCode 4799, mass group enumeration in seconds |
 | 4 — Kerberoasting | T1558.003 | Privilege escalation: `svc_sqldb` service account password | EventCode 4769 with RC4 encryption (`0x17`) |
+| 4 — Post-exploitation | T1003.006 (DCSync) | Full domain compromise: every hash, krbtgt, Golden Ticket capability | EventCode 4662 (directory service replication) |
 
-Each chapter feeds the next. The attacker needs valid creds (Ch 1-2) before they can enumerate (Ch 3), and they need the domain map (Ch 3) to know which service accounts are worth roasting (Ch 4). This isn't four independent attacks — it is one intrusion in four stages.
+Each chapter feeds the next. The attacker needs valid creds (Ch 1-2) before they can enumerate (Ch 3), and they need the domain map (Ch 3) to know which service accounts are worth roasting (Ch 4). This isn't four independent attacks — it is one intrusion in four stages. And as the post-exploitation proved, sometimes the first credential you crack is already more powerful than you realize — the entire chain could have collapsed to two steps if the attacker had tested jsmith's privileges earlier.
 
 ## What the DC logs
 
