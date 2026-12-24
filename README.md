@@ -59,6 +59,7 @@ flowchart LR
 - [Chapter 2 — Password spray detection + alerting](detections/02-password-spray.md)
 - [Chapter 3 — Active Directory enumeration / BloodHound](detections/03-bloodhound-enumeration.md)
 - [Chapter 4 — Kerberoasting](detections/04-kerberoasting.md)
+- [Chapter 4, part 2 — beating the RC4 detection (AES roasting, honey SPNs, risk scoring)](detections/04b-kerberoasting-advanced.md)
 - [The AI triage bridge](ai-triage/) and [the code explained line by line](ai-triage/code-explained.md)
 - [Triage walkthrough — working a spray alert like an analyst](triage-walkthroughs/01-password-spray-triage.md)
 - [Case study — the false positive that nearly fooled me](triage-walkthroughs/02-false-positive-anonymous-logon.md)
@@ -182,7 +183,7 @@ If I'd escalated on the raw count I'd have been wrong. The lesson: always exclud
 | [Brute Force: Password Guessing](https://attack.mitre.org/techniques/T1110/001/) | T1110.001 | documented |
 | [Brute Force: Password Spraying](https://attack.mitre.org/techniques/T1110/003/) | T1110.003 | documented + alerting |
 | [Account Discovery](https://attack.mitre.org/techniques/T1087/002/) | T1087.002 | done (BloodHound) |
-| [Kerberoasting](https://attack.mitre.org/techniques/T1558/003/) | T1558.003 | done |
+| [Kerberoasting](https://attack.mitre.org/techniques/T1558/003/) | T1558.003 | done (+ detection evasion and hardening) |
 | [AS-REP Roasting](https://attack.mitre.org/techniques/T1558/004/) | T1558.004 | planned |
 | [Pass-the-Hash](https://attack.mitre.org/techniques/T1550/002/) | T1550.002 | planned |
 
