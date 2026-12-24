@@ -1,0 +1,27 @@
+{
+  "name": "detect.ad_enumeration",
+  "synthetic": true,
+  "results": [
+    {
+      "Account_Name": "jsmith",
+      "count": "24",
+      "unique_groups": "12",
+      "groups_hit": [
+        "Administrators",
+        "Backup Operators",
+        "Remote Desktop Users",
+        "Server Operators",
+        "Account Operators",
+        "Print Operators",
+        "Users",
+        "Guests",
+        "Event Log Readers",
+        "Distributed COM Users",
+        "IIS_IUSRS",
+        "Cryptographic Operators"
+      ],
+      "first_seen": "1797789900.000",
+      "last_seen": "1797789970.000"
+    }
+  ]
+}

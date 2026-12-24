@@ -1,0 +1,48 @@
+{
+  "name": "enrich.account.activity.jsmith",
+  "synthetic": true,
+  "results": [
+    {
+      "EventCode": "4624",
+      "count": "2",
+      "first_seen": "1797789660.000",
+      "last_seen": "1797789660.000"
+    },
+    {
+      "EventCode": "4625",
+      "count": "5",
+      "first_seen": "1797789600.000",
+      "last_seen": "1797789600.000"
+    },
+    {
+      "EventCode": "4662",
+      "count": "3",
+      "first_seen": "1797790500.000",
+      "last_seen": "1797790500.000"
+    },
+    {
+      "EventCode": "4672",
+      "count": "2",
+      "first_seen": "1797789660.000",
+      "last_seen": "1797790500.000"
+    },
+    {
+      "EventCode": "4768",
+      "count": "3",
+      "first_seen": "1797789660.000",
+      "last_seen": "1797790500.000"
+    },
+    {
+      "EventCode": "4769",
+      "count": "2",
+      "first_seen": "1797790200.000",
+      "last_seen": "1797790200.000"
+    },
+    {
+      "EventCode": "4799",
+      "count": "24",
+      "first_seen": "1797789900.000",
+      "last_seen": "1797789960.000"
+    }
+  ]
+}

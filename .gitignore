@@ -20,3 +20,7 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+
+# Triage reports from real runs contain lab data
+ai-triage/reports/
+reports/

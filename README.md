@@ -47,7 +47,7 @@ flowchart LR
     B -->|Security + Sysmon logs| C["Universal Forwarder"]
     C -->|port 9997| D["Splunk Enterprise"]
     D -->|scheduled SPL detection| E["Triggered alert"]
-    E -->|REST API 8089| F["triage_live.py"]
+    E -->|REST API 8089| F["triage agent (v2)"]
     F -->|grounded prompt| G["Ollama / llama3.2"]
     G -->|verdict, severity, action| H["Triage report"]
     H -.->|I review and override| I["Analyst"]
@@ -61,6 +61,7 @@ flowchart LR
 - [Chapter 4 — Kerberoasting](detections/04-kerberoasting.md)
 - [Chapter 4, part 2 — beating the RC4 detection (AES roasting, honey SPNs, risk scoring)](detections/04b-kerberoasting-advanced.md)
 - [The AI triage bridge](ai-triage/) and [the code explained line by line](ai-triage/code-explained.md)
+- [Triage agent v2 — enrichment, correlation, rule-based severity floor and validated AI output](ai-triage/agent-v2.md)
 - [Triage walkthrough — working a spray alert like an analyst](triage-walkthroughs/01-password-spray-triage.md)
 - [Case study — the false positive that nearly fooled me](triage-walkthroughs/02-false-positive-anonymous-logon.md)
 - [Triage walkthrough — BloodHound, and the AI verdict that flipped](triage-walkthroughs/03-bloodhound-triage.md)

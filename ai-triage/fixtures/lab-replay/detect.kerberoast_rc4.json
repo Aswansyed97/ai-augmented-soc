@@ -1,0 +1,20 @@
+{
+  "name": "detect.kerberoast_rc4",
+  "synthetic": true,
+  "results": [
+    {
+      "Account_Name": "jsmith@LAB.LOCAL",
+      "count": "2",
+      "unique_services": "2",
+      "services": [
+        "svc_sqldb",
+        "sservice"
+      ],
+      "client_ips": [
+        "::ffff:192.168.56.50"
+      ],
+      "first_seen": "1797790200.000",
+      "last_seen": "1797790202.000"
+    }
+  ]
+}

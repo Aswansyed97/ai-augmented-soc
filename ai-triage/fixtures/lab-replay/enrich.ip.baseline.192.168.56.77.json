@@ -1,0 +1,9 @@
+{
+  "name": "enrich.ip.baseline.192.168.56.77",
+  "synthetic": true,
+  "results": [
+    {
+      "count": "0"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "enrich.account.sources.jsmith",
+  "synthetic": true,
+  "results": [
+    {
+      "ip": "192.168.56.50",
+      "count": "12"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "detect.brute_force",
+  "synthetic": true,
+  "results": [
+    {
+      "src": "192.168.56.77",
+      "acct": "administrator",
+      "count": "14",
+      "first_seen": "1797791400.000",
+      "last_seen": "1797791490.000"
+    }
+  ]
+}

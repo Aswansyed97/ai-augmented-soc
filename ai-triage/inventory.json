@@ -1,0 +1,28 @@
+{
+  "assets": {
+    "192.168.56.10": {
+      "name": "splunk01",
+      "role": "Splunk server (Ubuntu)",
+      "criticality": "high",
+      "infrastructure": true
+    },
+    "192.168.56.20": {
+      "name": "DC01",
+      "role": "Domain Controller, Windows Server 2022",
+      "criticality": "critical",
+      "infrastructure": true
+    },
+    "192.168.56.50": {
+      "name": "kali",
+      "role": "Penetration testing workstation (lab)",
+      "criticality": "low",
+      "authorized_scanner": true
+    }
+  },
+  "identities": {
+    "privileged_accounts": ["administrator"],
+    "service_accounts": ["svc_sqldb", "sservice", "svc_backup"],
+    "honey_accounts": [],
+    "honey_spns": ["svc_sql_admin"]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "enrich.account.baseline.jsmith",
+  "synthetic": true,
+  "results": [
+    {
+      "EventCode": "4769",
+      "count": "6"
+    }
+  ]
+}

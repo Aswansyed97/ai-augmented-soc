@@ -1,0 +1,13 @@
+{
+  "name": "enrich.ip.logons.192.168.56.77",
+  "synthetic": true,
+  "results": [
+    {
+      "EventCode": "4625",
+      "acct": "administrator",
+      "Logon_Type": "3",
+      "count": "14",
+      "first_seen": "1797791400.000"
+    }
+  ]
+}

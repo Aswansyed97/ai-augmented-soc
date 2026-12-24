@@ -1,0 +1,12 @@
+{
+  "name": "detect.dcsync",
+  "synthetic": true,
+  "results": [
+    {
+      "Account_Name": "jsmith",
+      "count": "3",
+      "first_seen": "1797790500.000",
+      "last_seen": "1797790504.000"
+    }
+  ]
+}
