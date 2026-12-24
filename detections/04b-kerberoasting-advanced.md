@@ -12,7 +12,7 @@
 
 The detection I built in Chapter 4 has a hole in it. It keys on one field — `Ticket_Encryption_Type=0x17` — and treats RC4 as the signal that someone is roasting. That works against a tool run with default settings. It does nothing against an attacker who knows the detection is there.
 
-This is the part that separates a detection that looks good in a demo from one that holds up against someone who is actually trying. I built the RC4 detection, then I put on the attacker hat again and broke it three different ways. Then I built a detection that survives all three. That loop — detect, evade, re-detect — is the actual job.
+This is the part that separates a detection that looks good in a demo from one that holds up against someone who is actually trying. Chapter 4 built the RC4 detection; this chapter puts the attacker hat back on, walks through three ways to beat it, and then builds a detection that survives all three. That loop — detect, evade, re-detect — is the actual job. The attack commands and detection logic below are laid out to run in the lab; wiring the AES roast and honey SPN into the Splunk pipeline end to end is the next hands-on step.
 
 ## The assumption that breaks
 
@@ -37,7 +37,7 @@ The detection isn't watching the attack. It's watching a default.
 
 The cleanest bypass. I don't fight the detection, I avoid the signal it looks for.
 
-First, on DC01, I set a service account to support AES only. In a real domain this is common — it's literally what Microsoft's own hardening guidance tells admins to do. The irony is that a half-finished hardening job (AES enabled, weak password still in place) produces an account that is both roastable *and* invisible to the RC4 detection.
+First, on DC01, configure a service account to support AES only. In a real domain this is common — it's literally what Microsoft's own hardening guidance tells admins to do. The irony is that a half-finished hardening job (AES enabled, weak password still in place) produces an account that is both roastable *and* invisible to the RC4 detection.
 
 ```powershell
 # On DC01 — configure svc_backup to support AES128 + AES256 (no RC4)
@@ -59,7 +59,7 @@ Set-ADUser -Identity "svc_backup" -Replace @{'msDS-SupportedEncryptionTypes'=24}
 | `Summer2024` | Still a weak, rockyou-crackable password. AES protects the transport, not a bad password |
 | `PasswordNeverExpires` | Same standing misconfiguration as before — AES doesn't fix it |
 
-Then I roast it from Kali exactly like before. Same command, same tool, no special flags:
+Then roast it from Kali exactly like before. Same command, same tool, no special flags:
 
 ```bash
 impacket-GetUserSPNs lab.local/jsmith:'Password1' -dc-ip 192.168.x.x -request-user svc_backup
@@ -84,8 +84,6 @@ hashcat -m 19700 svc_backup.hash /usr/share/wordlists/rockyou.txt
 | `19700` | AES256 TGS-REP (etype 18) — this attack |
 
 AES is slower to crack than RC4 by a wide margin — RC4 runs at billions of guesses per second, AES256 is throttled by 4095 rounds of key derivation and runs far slower. But "slower" is not "safe." `Summer2024` is in rockyou.txt, so it falls either way. The password was always the real control. The encryption only changed how long hashcat ran, not whether it won.
-
-![AES Kerberoast from Kali](../screenshots/16-aes-kerberoast.png)
 
 ### Evasion 2 — low and slow
 
@@ -119,7 +117,7 @@ Put together, a careful attacker roasts one AES-configured admin account, once, 
 
 ## What the detection sees now — nothing
 
-I ran the AES roast and then ran the Chapter 4 detection against the same window:
+Run the AES roast, then run the Chapter 4 detection against the same window:
 
 ```spl
 index=windows EventCode=4769 host=DC01 Ticket_Encryption_Type=0x17 earliest=-60m
@@ -127,11 +125,9 @@ index=windows EventCode=4769 host=DC01 Ticket_Encryption_Type=0x17 earliest=-60m
 | stats count by Account_Name, Service_Name
 ```
 
-Zero results. The attack happened, a ticket for `svc_backup` was requested and later cracked, and the detection returned an empty table. The 4769 event is sitting right there in the index — but its `Ticket_Encryption_Type` is `0x12`, so the filter steps right over it.
+Zero results. The attack still happened — a ticket for `svc_backup` is requested and later cracked — but the detection returns an empty table, because the 4769 event's `Ticket_Encryption_Type` is `0x12` and the filter only matches `0x17`. The event is sitting right there in the index; the filter steps straight over it.
 
-![RC4 detection returns nothing for the AES attack](../screenshots/17-rc4-detection-blind.png)
-
-This is the lesson. A detection built on a single field is only ever one attacker decision away from blind.
+This is the lesson: a detection built on a single field is only ever one attacker decision away from blind.
 
 ## Blue team: detection that survives evasion
 
@@ -172,8 +168,6 @@ index=windows EventCode=4769 host=DC01 Service_Name="svc_sql_admin"
 | Bulk roasting | Caught — any domain-wide sweep requests the honey account along with the real ones |
 
 The only way to miss it is to never request it — and an attacker can't know it's a trap without requesting it first.
-
-![Honey SPN alert fires](../screenshots/18-honey-spn-alert.png)
 
 ### Layer 2 — fan-out, not encryption
 
