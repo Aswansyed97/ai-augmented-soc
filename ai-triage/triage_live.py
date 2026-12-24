@@ -32,7 +32,7 @@ SPLUNK_PASS  = os.getenv("SPLUNK_PASS")          # never hardcode a password
 OLLAMA_URL   = os.getenv("OLLAMA_URL", "http://localhost:11434/api/generate")
 MODEL        = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
 HTTP_TIMEOUT = int(os.getenv("HTTP_TIMEOUT", "120"))  # seconds; stops a hung call blocking forever
-MAX_ACCOUNTS = 20                                       # cap the account list sent to the model
+MAX_LIST     = 20                                      # cap any multivalue list (accounts, groups, services) sent to the model
 
 if not SPLUNK_PASS:
     raise SystemExit("[!] Set SPLUNK_PASS in your environment first:  export SPLUNK_PASS='...'")
@@ -65,6 +65,14 @@ DETECTIONS = [
 | stats count dc(Group_Name) as unique_groups values(Group_Name) as groups_hit by Account_Name
 | where count >= 5''',
         "prompt_builder": "build_bloodhound_prompt",
+    },
+    {
+        "name": "Kerberoasting (RC4 TGS Request)",
+        "spl": '''search index=windows EventCode=4769 host=DC01 Ticket_Encryption_Type=0x17 earliest=-60m
+| where Service_Name != "krbtgt" AND NOT match(Service_Name, "\\$")
+| stats count dc(Service_Name) as unique_services values(Service_Name) as services_targeted by Account_Name
+| where count >= 1''',
+        "prompt_builder": "build_kerberoast_prompt",
     },
 ]
 
@@ -155,6 +163,43 @@ ALERT FACTS:
 """
 
 
+def build_kerberoast_prompt(facts):
+    """Build the grounded, rule-based triage prompt for a Kerberoasting alert."""
+    return f"""You are a Tier-1 SOC analyst at a real company. Triage the alert below.
+
+CRITICAL RULES (apply in strict order, do not skip):
+1. A True Positive ALWAYS requires action. "No action" is never acceptable for a True Positive.
+2. Any TGS request using RC4 encryption (0x17) in a modern domain is suspicious by default.
+   Normal service ticket requests use AES-256 (0x12) on Server 2012+. RC4 downgrades happen
+   when an attacker's tool (Rubeus, Impacket, etc.) explicitly requests the weak cipher to
+   crack the ticket offline.
+3. Severity is ALWAYS High or Critical for Kerberoasting because a cracked service ticket gives
+   the attacker the service account's password. Service accounts often have elevated privileges
+   (database access, backup operator, sometimes Domain Admin).
+4. The requesting account is likely COMPROMISED. Regular users do not request RC4-encrypted
+   service tickets manually. This is an attacker using stolen credentials.
+5. MITRE ATT&CK technique: T1558.003 (Steal or Forge Kerberos Tickets: Kerberoasting).
+6. Use ONLY the facts provided. Do not invent details.
+
+Respond in EXACTLY this format:
+VERDICT: (True Positive / False Positive / Benign True Positive)
+CONFIDENCE: (High / Medium / Low)
+SEVERITY: (Critical / High / Medium / Low)
+REASONING: (2-3 sentences focused on what the attacker is doing and why RC4 downgrade matters)
+RECOMMENDED ACTION: (Must include: (a) immediate containment step, (b) investigation step, (c) notification step. Never "None.")
+
+ALERT FACTS:
+- Detection: Kerberoasting - RC4 TGS Request
+- Event: 4769 (Kerberos Service Ticket Request) with RC4 encryption (0x17)
+- Target host: DC01 (Domain Controller)
+- Account requesting tickets: {facts['account']}
+- Total RC4 TGS requests: {facts['count']}
+- Unique services targeted: {facts['unique_services']}
+- Services hit: {facts['services_targeted']}
+- Activity: Account requested {facts['count']} service ticket(s) using RC4 encryption instead of AES-256
+"""
+
+
 def triage(prompt):
     """Send one alert to the local LLM and return its text verdict."""
     payload = json.dumps({
@@ -175,23 +220,29 @@ def normalize_accounts(raw):
         acct_list = raw
     else:
         acct_list = [a for a in str(raw).split("\n") if a]
-    shown = acct_list[:MAX_ACCOUNTS]
+    shown = acct_list[:MAX_LIST]
     extra = len(acct_list) - len(shown)
     text = ", ".join(shown) + (f" (+{extra} more)" if extra > 0 else "")
     return text, len(acct_list)
 
 
 def normalize_groups(raw):
-    """Normalize multivalue group names from Splunk."""
+    """Normalize a multivalue field (group names, service names) from Splunk.
+    Caps at MAX_LIST so a large enumeration can't blow up the prompt context."""
     if isinstance(raw, list):
-        return ", ".join(raw)
-    return str(raw).replace("\n", ", ")
+        items = raw
+    else:
+        items = [g for g in str(raw).split("\n") if g]
+    shown = items[:MAX_LIST]
+    extra = len(items) - len(shown)
+    return ", ".join(shown) + (f" (+{extra} more)" if extra > 0 else "")
 
 
 # Map detection names to their prompt builder functions
 PROMPT_BUILDERS = {
     "build_password_spray_prompt": build_password_spray_prompt,
     "build_bloodhound_prompt": build_bloodhound_prompt,
+    "build_kerberoast_prompt": build_kerberoast_prompt,
 }
 
 
@@ -234,6 +285,13 @@ def main():
                     "count": row.get("count", "0"),
                     "unique_groups": row.get("unique_groups", "0"),
                     "groups_hit": normalize_groups(row.get("groups_hit", "")),
+                }
+            elif detection["prompt_builder"] == "build_kerberoast_prompt":
+                facts = {
+                    "account": row.get("Account_Name", "unknown"),
+                    "count": row.get("count", "0"),
+                    "unique_services": row.get("unique_services", "0"),
+                    "services_targeted": normalize_groups(row.get("services_targeted", "")),
                 }
 
             try:
