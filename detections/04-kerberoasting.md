@@ -34,7 +34,7 @@ A real domain almost always has service accounts with SPNs already registered �
 # Create the service account
 New-ADUser -Name "svc_sqldb" -SamAccountName "svc_sqldb" `
   -UserPrincipalName "svc_sqldb@lab.local" `
-  -AccountPassword (ConvertTo-SecureString "SQLAdmin2024!" -AsPlainText -Force) `
+  -AccountPassword (ConvertTo-SecureString "Password123" -AsPlainText -Force) `
   -Enabled $true -PasswordNeverExpires $true `
   -Description "SQL database service account"
 
@@ -45,7 +45,7 @@ Set-ADUser -Identity "svc_sqldb" -ServicePrincipalNames @{Add="MSSQLSvc/sql01.la
 | Part | Why it matters |
 |---|---|
 | `svc_sqldb` | Realistic name — service accounts in production follow patterns like `svc_*`, `sql_*`, `backup_*` |
-| `SQLAdmin2024!` | A password that looks complex but will fall to a targeted wordlist in minutes. This is realistic — service account passwords in the wild are often set once and never rotated |
+| `Password123` | A weak password that falls to rockyou.txt in seconds. This is realistic — service account passwords in the wild are often set once by an admin who picks something "temporary" and never rotates it |
 | `PasswordNeverExpires` | Standard misconfiguration. Service accounts break things when their passwords rotate, so admins tick this box and forget about it |
 | `MSSQLSvc/sql01.lab.local:1433` | The SPN. This tells the domain "svc_sqldb runs the SQL service on sql01." Any domain user can now request a service ticket for it |
 
@@ -100,10 +100,67 @@ If the password is weak, hashcat cracks it in seconds to minutes. The attacker n
 The attacker confirms the cracked password works:
 
 ```bash
-nxc smb 192.168.x.x -u svc_sqldb -p 'SQLAdmin2024!'
+nxc smb 192.168.x.x -u svc_sqldb -p 'Password123'
 ```
 
 A `Pwn3d!` or `+` result means the credential is valid. The attacker has escalated from a regular user (jsmith) to a service account — and service accounts in production often have far more access than regular users.
+
+## What happens after the crack — the actual break-in
+
+This is the part people miss. Cracking the hash is not the end of the attack — it is the pivot point. Everything before this was setup. Everything after this is what causes real damage.
+
+### The attacker's position now
+
+After Kerberoasting, the attacker holds two sets of credentials:
+
+| Credential | How they got it | What it can access |
+|---|---|---|
+| `jsmith` (regular user) | Compromised in earlier chapters (brute force / password spray) | Standard user shares, email, internal apps |
+| `svc_sqldb` (service account) | Cracked from the Kerberos ticket | The SQL database server, possibly with DBA privileges |
+
+This is **privilege escalation without touching a single exploit**. No CVE, no buffer overflow, no kernel vulnerability. The attacker used the domain's own authentication protocol to elevate from a regular user to a service account that runs production infrastructure.
+
+### Why service accounts are high-value targets
+
+In a real network, service accounts are often more dangerous than user accounts:
+
+1. **They never lock out.** Failed password policies and account lockout thresholds are rarely applied to service accounts because locking one out kills the application it runs.
+2. **They have standing privileges.** A service account for SQL Server typically has `db_owner` on every database, local admin on the SQL host, and sometimes `Domain Admin` if someone took a shortcut during setup.
+3. **They run unattended.** No one monitors what a service account does day-to-day. An attacker using `svc_sqldb` to access the database looks identical to the application using it — there's no behavioral anomaly to flag.
+4. **Their passwords never change.** The `PasswordNeverExpires` flag I set in the lab is the default in most production environments because rotating a service password requires updating every application and config that uses it.
+
+### How this would continue in a real intrusion
+
+From `svc_sqldb`, an attacker's next moves depend on what the account can reach:
+
+```
+Recon (Ch 3: BloodHound)
+  └── jsmith has domain creds
+        └── Kerberoast (Ch 4: this chapter)
+              └── Crack svc_sqldb password
+                    ├── Access SQL databases → dump customer data, PII, credentials stored in DB
+                    ├── If svc_sqldb has local admin on the SQL host → run commands on that server
+                    │     └── Dump LSASS → harvest more creds → lateral movement
+                    └── If svc_sqldb has Domain Admin (misconfiguration) → game over, full domain compromise
+```
+
+The attacker didn't need a single exploit. They used:
+- A stolen user credential (Chapters 1-2)
+- Legitimate AD enumeration (Chapter 3)
+- A protocol feature of Kerberos (Chapter 4)
+
+Every step used the network exactly as it was designed to work. That is what makes this attack chain so effective and so hard to catch without purpose-built detections.
+
+### Kill chain summary: Chapters 1 through 4
+
+| Chapter | ATT&CK technique | What the attacker gained | Detection signal |
+|---|---|---|---|
+| 1 — Brute force | T1110.001 | Initial foothold: `jsmith` credentials | EventCode 4625 (failed logons) from one source, one account |
+| 2 — Password spray | T1110.003 | Same goal, stealthier method: low-and-slow across many accounts | EventCode 4625, many accounts from one source |
+| 3 — BloodHound | T1087.002 | Domain map: who has admin, where the trusts are, shortest path to DA | EventCode 4799, mass group enumeration in seconds |
+| 4 — Kerberoasting | T1558.003 | Privilege escalation: `svc_sqldb` service account password | EventCode 4769 with RC4 encryption (`0x17`) |
+
+Each chapter feeds the next. The attacker needs valid creds (Ch 1-2) before they can enumerate (Ch 3), and they need the domain map (Ch 3) to know which service accounts are worth roasting (Ch 4). This isn't four independent attacks — it is one intrusion in four stages.
 
 ## What the DC logs
 
