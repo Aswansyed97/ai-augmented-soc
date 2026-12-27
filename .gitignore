@@ -24,3 +24,10 @@ Thumbs.db
 # Triage reports from real runs contain lab data
 ai-triage/reports/
 reports/
+
+# Real lab connection details: local only
+ai-triage/lab.env
+ai-triage/inventory.local.json
+
+# Live lab captures contain real lab IPs; keep them local
+ai-triage/fixtures/real-*/

@@ -48,7 +48,10 @@ class Detection:
 
     def spl(self, s: Settings, inv: Inventory) -> str:
         honey = " OR ".join(f"Service_Name={spl_quote(h)}" for h in sorted(inv.honey_spns)) or 'Service_Name="__none__"'
-        guids = " OR ".join(f'Properties="*{g}*"' for g in REPLICATION_GUIDS)
+        # Match the replication-rights GUIDs as bare full-text terms, not Properties="...".
+        # Splunk flattens the parsed Properties field to "Control Access"; the GUID that
+        # identifies DCSync lives in the raw event, so we search _raw for it.
+        guids = " OR ".join(f'"{g}"' for g in REPLICATION_GUIDS)
         return self.spl_template.format(
             index=s.index, dc=spl_quote(s.dc_host), lookback=s.lookback,
             honey=honey, guids=guids,

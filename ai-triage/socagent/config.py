@@ -7,6 +7,27 @@ from dataclasses import dataclass
 from typing import Optional
 
 
+def load_env_file(path: str) -> None:
+    """Read KEY=VALUE lines from a local, gitignored file (lab.env).
+
+    Real environment variables win, so a one-off export still overrides the file.
+    """
+    if not os.path.isfile(path):
+        return
+    with open(path, "r", encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip()
+            if key.startswith("export "):
+                key = key[len("export "):].strip()
+            value = value.strip().strip("'").strip('"')
+            if key and key not in os.environ:
+                os.environ[key] = value
+
+
 def _env_int(name: str, default: int) -> int:
     try:
         return int(os.getenv(name, str(default)))
@@ -45,7 +66,9 @@ class Settings:
     report_dir: str = "reports"
 
     @classmethod
-    def from_env(cls) -> "Settings":
+    def from_env(cls, env_file: Optional[str] = None) -> "Settings":
+        if env_file:
+            load_env_file(env_file)
         s = cls()
         s.splunk_url = os.getenv("SPLUNK_URL", s.splunk_url).rstrip("/")
         s.splunk_user = os.getenv("SPLUNK_USER", s.splunk_user)

@@ -17,6 +17,7 @@ from .llm import Analyst
 from .prompts import build_user_prompt
 from .report import CaseResult
 from .scoring import assess
+from .splunk import SplunkError
 
 
 def log(msg: str) -> None:
@@ -25,6 +26,7 @@ def log(msg: str) -> None:
 
 def run_detections(client, s: Settings, inv: Inventory, only: Optional[List[str]] = None) -> List[Alert]:
     alerts: List[Alert] = []
+    worked, errors = 0, []
     for det in DETECTIONS:
         if only and det.id not in only:
             continue
@@ -35,7 +37,9 @@ def run_detections(client, s: Settings, inv: Inventory, only: Optional[List[str]
             rows = client.search(f"detect.{det.id}", det.spl(s, inv))
         except Exception as e:  # noqa: BLE001 - one broken search must not stop the others
             log(f"[!] {det.name}: search failed: {e}")
+            errors.append(str(e))
             continue
+        worked += 1
         made = 0
         for row in rows:
             alert = build_alert(det, row, f"A{len(alerts) + 1}", s, inv)
@@ -43,11 +47,15 @@ def run_detections(client, s: Settings, inv: Inventory, only: Optional[List[str]
                 alerts.append(alert)
                 made += 1
         log(f"[{'!' if made else '+'}] {det.name}: {made} alert(s)")
+    if errors and not worked:
+        # Never report 'all clear' when nothing was actually searched
+        raise SplunkError(f"Every detection search failed, so nothing was checked: {errors[0]}")
     return alerts
 
 
 def run(client, s: Settings, inv: Inventory, analyst: Optional[Analyst],
-        only: Optional[List[str]] = None, run_tag: Optional[str] = None) -> List[CaseResult]:
+        only: Optional[List[str]] = None, run_tag: Optional[str] = None,
+        seen: Optional[set] = None) -> List[CaseResult]:
     run_tag = run_tag or datetime.now(timezone.utc).strftime("%Y%m%d-%H%M")
     log("[*] Running detections...")
     alerts = run_detections(client, s, inv, only)
@@ -61,6 +69,13 @@ def run(client, s: Settings, inv: Inventory, analyst: Optional[Analyst],
 
     results: List[CaseResult] = []
     for case in cases:
+        if seen is not None:
+            # Watch mode: only analyse a case again when something new joins it
+            facts = {(a.detection.id, a.actor) for a in case.alerts}
+            facts |= {("compromised", acct) for acct in case.compromised}
+            if facts <= seen:
+                continue
+            seen |= facts
         risk = assess(case, inv)
         evidence = build_evidence(case, risk, s)
         result = None

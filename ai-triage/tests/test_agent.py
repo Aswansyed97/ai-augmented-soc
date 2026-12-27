@@ -367,6 +367,75 @@ class TestHttpClients(unittest.TestCase):
             SplunkClient(Settings(splunk_pass=None))
 
 
+class _Canned:
+    def __init__(self, by_name):
+        self.by_name = by_name
+
+    def search(self, name, spl):
+        return self.by_name.get(name, [])
+
+
+class TestLabConnection(unittest.TestCase):
+    def test_lab_env_file_loaded_but_real_env_wins(self):
+        path = os.path.join(tempfile.mkdtemp(), "lab.env")
+        with open(path, "w") as fh:
+            fh.write("# lab\nexport SPLUNK_URL='https://10.1.1.1:8089'\nDC_HOST=DC99\n")
+        old = {k: os.environ.pop(k, None) for k in ("SPLUNK_URL", "DC_HOST")}
+        try:
+            os.environ["DC_HOST"] = "DC01"
+            s = Settings.from_env(path)
+            self.assertEqual(s.splunk_url, "https://10.1.1.1:8089")
+            self.assertEqual(s.dc_host, "DC01")
+        finally:
+            for k, v in old.items():
+                os.environ.pop(k, None)
+                if v is not None:
+                    os.environ[k] = v
+
+    def test_readiness_flags_missing_audit_and_finds_kali(self):
+        import time as _t
+        from socagent.readiness import check_lab
+        now = _t.time()
+        client = _Canned({
+            "check.hosts": [{"host": "DC01", "count": "5000", "last": str(now - 60)}],
+            "check.eventcodes": [{"EventCode": c, "count": "10"} for c in ("4624", "4625", "4769", "4799")],
+            "check.asset.192.168.56.50": [{"count": "42"}],
+        })
+        text = "\n".join(check_lab(client, Settings(), Inventory.load(INVENTORY)))
+        self.assertIn('auditpol /set /subcategory:"Directory Service Access" /success:enable', text)
+        self.assertIn("kali (192.168.56.50) appears in 42", text)
+        self.assertNotIn("stale", text)
+
+    def test_readiness_flags_stale_forwarder(self):
+        from socagent.readiness import check_lab
+        client = _Canned({"check.hosts": [{"host": "DC01", "count": "5", "last": "1000"}]})
+        self.assertIn("stale", "\n".join(check_lab(client, Settings(), Inventory.load(INVENTORY))))
+
+
+class _Down:
+    def search(self, name, spl):
+        raise SplunkError("connection refused")
+
+
+class TestWatch(unittest.TestCase):
+    def test_all_searches_failing_is_not_all_clear(self):
+        with self.assertRaisesRegex(SplunkError, "nothing was checked"):
+            quiet(run_detections, _Down(), Settings(), Inventory.load(INVENTORY))
+
+    def test_watch_reports_each_attack_once(self):
+        buf, out = io.StringIO(), tempfile.mkdtemp()
+        with redirect_stdout(buf):
+            cli.watch(ReplayClient(REPLAY), Settings(), Inventory.load(INVENTORY), None, None, out, 0, cycles=3)
+        self.assertEqual(buf.getvalue().count("New activity"), 1)
+        self.assertEqual(buf.getvalue().count("nothing new"), 2)
+
+    def test_watch_says_when_it_is_blind(self):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            cli.watch(_Down(), Settings(), Inventory.load(INVENTORY), None, None, tempfile.mkdtemp(), 0, cycles=2)
+        self.assertEqual(buf.getvalue().count("NOT WATCHING"), 2)
+
+
 class TestEndToEnd(unittest.TestCase):
     def test_pipeline_with_model(self):
         s, inv = Settings(), Inventory.load(INVENTORY)

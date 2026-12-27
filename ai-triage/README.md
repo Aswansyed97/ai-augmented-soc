@@ -12,9 +12,9 @@ There are two generations here. I kept v1 because the failures I hit with it are
 | Trust in the model | prompt rules only | prompt rules + validator + rule-based severity floor + human-review routing |
 | Without Ollama | fails | rule engine still produces the verdict and the playbook |
 | Without Splunk | fails | replay mode runs on recorded results |
-| Tests | none | 35 offline tests |
+| Tests | none | 41 offline tests |
 
-The full design, and the reasoning behind every guardrail, is in [agent-v2.md](agent-v2.md). A sample report produced from the replay data is in [examples/CASE-SAMPLE-01.md](examples/CASE-SAMPLE-01.md).
+The full design, and the reasoning behind every guardrail, is in [agent-v2.md](agent-v2.md). A write-up of running the whole chain against the live lab, including a detection that missed and how I fixed it, is in [live-validation.md](live-validation.md). A sample report produced from the replay data is in [examples/CASE-SAMPLE-01.md](examples/CASE-SAMPLE-01.md).
 
 ## Files
 
@@ -44,11 +44,12 @@ python3 triage_agent.py --replay fixtures/lab-replay --no-llm
 ollama pull llama3.2:3b
 python3 triage_agent.py --replay fixtures/lab-replay
 
-# 3. Live
-export SPLUNK_URL='https://YOUR_SPLUNK_IP:8089'
-export SPLUNK_PASS='your-splunk-password'
-python3 triage_agent.py --check        # tests Splunk and Ollama, then exits
-python3 triage_agent.py                # runs every detection
+# 3. Live, against the lab
+cp lab.env.example lab.env             # put the Splunk IP in it (gitignored)
+cp inventory.json inventory.local.json # put the real lab IPs in it (gitignored)
+python3 triage_agent.py --check        # asks for the Splunk password, checks every machine, exits
+python3 triage_agent.py                # runs every detection once
+python3 triage_agent.py --watch        # keeps watching and reports new attacks as they land
 python3 triage_agent.py --votes 3      # analyses each case three times; a split vote goes to a human
 python3 triage_agent.py --record fixtures/my-run   # live run, saved so it can be replayed later
 ```
@@ -58,11 +59,16 @@ python3 triage_agent.py --record fixtures/my-run   # live run, saved so it can b
 | `--replay DIR` | read recorded results instead of querying Splunk |
 | `--record DIR` | query Splunk and save every result for replay |
 | `--no-llm` | rule engine only |
+| `--watch [SECONDS]` | poll Splunk (every 30s by default) and report only new or growing cases |
 | `--votes N` | run the model N times per case and compare verdicts |
 | `--only ID ...` | run only some detections (`--list` shows them) |
 | `--lookback -4h` | change the detection window |
 | `--model NAME` | use a different Ollama model |
 | `--json` | print every case as JSON as well |
+
+The agent runs on the Mac, because that is where Ollama is. It never logs into Kali or DC01. DC01 reaches it through its Universal Forwarder into Splunk, and Kali reaches it as an attacker IP that the inventory knows about. `--check` confirms that chain is intact: Splunk answers, DC01's forwarder sent events recently, every event code the detections depend on is arriving (it prints the exact `auditpol` command for any that are missing), and Kali's IP appears in DC01's logs.
+
+The password is never written to a file. If `SPLUNK_PASS` isn't set, the agent asks for it at startup, which also keeps it out of shell history.
 
 Reports land in `reports/` as one `.md` and one `.json` per case. That folder is gitignored because a real run contains real lab data.
 

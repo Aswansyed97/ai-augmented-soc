@@ -134,7 +134,7 @@ The playbook steps don't depend on the model. If Ollama is down, the analyst sti
 
 ## Testing
 
-35 tests, all offline:
+41 tests, all offline:
 
 - normalization, SPL quoting against injection, prompt sanitizing
 - correlation: the full chain becomes one case, unrelated actors stay apart, infrastructure IPs don't link, ANONYMOUS LOGON is not a compromise
@@ -148,9 +148,11 @@ To check the tests actually guard something, I broke three of the guardrails on 
 
 ## What's proven and what isn't yet
 
-Proven: the whole pipeline runs end to end on the replay data, and the logic behaves as described under test.
+Proven on live data: I ran the full attack chain from Kali and triaged it against my own Splunk with the local model. The agent correlated password spraying, Kerberoasting, and DCSync into one Critical case and wrote the incident report. The write-up, including a detection that missed at first and how I fixed it, is in [live-validation.md](live-validation.md).
 
-Not yet proven: a live run against my Splunk with the real model. The replay fixtures are synthetic. They copy the field names and the attack chain from my lab but they are not a recording. The next step is `--record` during a real attack run, then replaying that recording with the model and comparing its verdicts across `--votes 3`.
+Proven under test: the whole pipeline runs end to end on the replay data, and the logic behaves as described across the test suite.
+
+The committed replay fixtures are synthetic. They copy the field names and the attack chain from that live run so anyone can replay the behavior without my lab, but they are not the recording itself.
 
 ## Limitations
 
