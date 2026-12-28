@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Aswansyed97/ai-augmented-soc/actions/workflows/ci.yml"><img src="https://github.com/Aswansyed97/ai-augmented-soc/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/SIEM-Splunk%20Enterprise-black" alt="Splunk">
   <img src="https://img.shields.io/badge/attacker-Kali%20Linux-557C94" alt="Kali">
   <img src="https://img.shields.io/badge/triage-Ollama%20(local%20LLM)-000000" alt="Ollama">
@@ -29,6 +30,14 @@ Catching them is the skill this whole project is really about.
 > learning and defensive research. The IP addresses and passwords in screenshots are throwaway
 > lab values. Don't run these techniques against anything you don't own or have written
 > permission to test.
+
+## What this demonstrates
+
+- **Problem:** can a local LLM actually do SOC triage, or does it just sound like it can?
+- **System:** Active Directory attacks from Kali land in Splunk, where SPL detections mapped to MITRE ATT&CK catch them; a local LLM then triages each case, wrapped in a deterministic rule engine and an output validator so the model can never close a case on its own.
+- **Coverage:** a full attack chain of 8 ATT&CK techniques, from initial access to domain dominance and persistence, each with its own detection, correlated and triaged against live lab data.
+- **Findings:** the model is fast and genuinely useful, and also nondeterministic and unsafe alone. It hallucinated a Windows event ID, cleared a Critical alert as "no action," and flipped its verdict on identical input. The guardrails exist because of those failures, which are documented here rather than hidden.
+- **Limitations:** this is an enrichment and triage prototype, not a SOAR or a complete incident-response platform. Detections are tuned for the lab, and precision/recall against large-scale benign traffic is future work.
 
 ## The lab
 
