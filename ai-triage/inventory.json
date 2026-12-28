@@ -21,7 +21,7 @@
   },
   "identities": {
     "privileged_accounts": ["administrator"],
-    "service_accounts": ["svc_sqldb", "sservice", "svc_backup"],
+    "service_accounts": ["svc_sqldb", "sservice", "svc_backup", "svc_legacy"],
     "honey_accounts": [],
     "honey_spns": ["svc_sql_admin"]
   }

@@ -21,8 +21,10 @@ REQUIRED = {
     "4625": ("password_spray, brute_force", "Logon", "failure"),
     "4624": ("spray-success enrichment", "Logon", "success"),
     "4799": ("ad_enumeration", "Security Group Management", "success"),
+    "4768": ("asrep_roast", "Kerberos Authentication Service", "success"),
     "4769": ("kerberoast_rc4, kerberoast_fanout, honey_spn", "Kerberos Service Ticket Operations", "success"),
     "4662": ("dcsync", "Directory Service Access", "success"),
+    "4728": ("privileged_group_add", "Security Group Management", "success"),
 }
 
 

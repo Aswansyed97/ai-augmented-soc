@@ -47,8 +47,23 @@ FIXTURES = {
         "services": ["svc_sqldb", "sservice"], "client_ips": [f"::ffff:{KALI}"],
         "first_seen": t(10), "last_seen": t(10, 2),
     }],
+    "detect.asrep_roast": [{
+        "Client_Address": f"::ffff:{KALI}", "count": "1", "targets": ["svc_legacy"],
+        "etypes": ["0x17"], "first_seen": t(12), "last_seen": t(12),
+    }],
     "detect.dcsync": [{
         "Account_Name": "jsmith", "count": "3", "first_seen": t(15), "last_seen": t(15, 4),
+    }],
+    "detect.pass_the_hash": [{
+        "Source_Network_Address": KALI, "targets": ["-", "administrator"], "count": "1",
+        "first_seen": t(18), "last_seen": t(18),
+    }],
+    # Persistence: a backdoor account added to Domain Admins, performed by SYSTEM (DC01$).
+    # The 4728 carries no attacker IP, so this surfaces as its own case - realistic.
+    "detect.privileged_group_add": [{
+        "Group_Name": "Domain Admins", "codes": "4728", "count": "1",
+        "names": ["DC01$", "CN=svc_helpdesk,CN=Users,DC=lab,DC=local"],
+        "first_seen": t(40), "last_seen": t(40),
     }],
     "enrich.ip.logons." + KALI: [
         {"EventCode": "4625", "acct": a, "Logon_Type": "3", "count": "5", "first_seen": t(0, 5)}

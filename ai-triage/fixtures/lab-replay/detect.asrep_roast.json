@@ -1,0 +1,18 @@
+{
+  "name": "detect.asrep_roast",
+  "synthetic": true,
+  "results": [
+    {
+      "Client_Address": "::ffff:192.168.56.50",
+      "count": "1",
+      "targets": [
+        "svc_legacy"
+      ],
+      "etypes": [
+        "0x17"
+      ],
+      "first_seen": "1797790320.000",
+      "last_seen": "1797790320.000"
+    }
+  ]
+}

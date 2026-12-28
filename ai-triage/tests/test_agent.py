@@ -110,9 +110,10 @@ class TestCorrelation(unittest.TestCase):
         self.s, self.inv, self.cases = lab_cases()
 
     def test_full_chain_becomes_one_case(self):
-        self.assertEqual(len(self.cases), 2)
+        self.assertEqual(len(self.cases), 3)
         chain = self.cases[0]
-        self.assertEqual([t.id for t in chain.techniques], ["T1110.003", "T1087.002", "T1558.003", "T1003.006"])
+        self.assertEqual([t.id for t in chain.techniques],
+                         ["T1110.003", "T1087.002", "T1558.003", "T1558.004", "T1003.006", "T1550.002"])
         self.assertTrue(chain.is_campaign)
         self.assertEqual(chain.accounts, {"jsmith"})
 
@@ -123,10 +124,43 @@ class TestCorrelation(unittest.TestCase):
         self.assertEqual(ictx.anonymous_successes, 3)
         self.assertNotIn("anonymous logon", {r.account for r in ictx.successes})
 
+    def test_asrep_roast_detected_and_attributed_to_attacker_ip(self):
+        chain = self.cases[0]
+        asrep = [a for a in chain.alerts if a.detection.id == "asrep_roast"]
+        self.assertEqual(len(asrep), 1)
+        a = asrep[0]
+        self.assertEqual(a.actor_type, "ip")
+        self.assertEqual(a.actor, "192.168.56.50")          # attacker, not the victim
+        self.assertIn("svc_legacy", a.targets)              # victim roasted
+        self.assertTrue(any("T1558.004" == t.id for t in chain.techniques))
+
+    def test_pass_the_hash_detected_and_attributed_to_attacker_ip(self):
+        chain = self.cases[0]
+        pth = [a for a in chain.alerts if a.detection.id == "pass_the_hash"]
+        self.assertEqual(len(pth), 1)
+        a = pth[0]
+        self.assertEqual(a.actor_type, "ip")
+        self.assertEqual(a.actor, "192.168.56.50")          # attacker source, not the account
+        self.assertIn("administrator", a.targets)           # account whose hash was replayed
+        self.assertNotIn("-", a.targets)                    # subject placeholder filtered out
+        self.assertTrue(any("T1550.002" == t.id for t in chain.techniques))
+
     def test_unrelated_actor_stays_separate(self):
         other = self.cases[1]
         self.assertEqual(other.ips, {"192.168.56.77"})
         self.assertEqual(other.accounts, set(), "victim 'administrator' must not become an actor")
+
+    def test_privileged_group_add_is_its_own_case(self):
+        # The DA backdoor is performed by SYSTEM (DC01$) and carries no attacker IP,
+        # so it correctly surfaces as a standalone case rather than merging into the chain.
+        persist = [c for c in self.cases if any(a.detection.id == "privileged_group_add" for a in c.alerts)]
+        self.assertEqual(len(persist), 1)
+        c = persist[0]
+        self.assertEqual(c.primary_actor, "svc_helpdesk")        # the added member, parsed from its DN
+        alert = [a for a in c.alerts if a.detection.id == "privileged_group_add"][0]
+        self.assertIn("Domain Admins", alert.targets)
+        self.assertEqual([t.id for t in c.techniques], ["T1098"])
+        self.assertGreaterEqual(assess(c, self.inv).score, 85)   # adding to DA is Critical on its own
 
     def test_infrastructure_ip_does_not_link(self):
         tmp = tempfile.mkdtemp()
@@ -441,7 +475,7 @@ class TestEndToEnd(unittest.TestCase):
         s, inv = Settings(), Inventory.load(INVENTORY)
         analyst = Analyst(FakeLLM([good_output()]), s)
         results = quiet(run, ReplayClient(REPLAY), s, inv, analyst, run_tag="E2E")
-        self.assertEqual(len(results), 2)
+        self.assertEqual(len(results), 3)
         self.assertEqual(results[0].decision.verdict, "True Positive")
 
     def test_cli_replay_writes_reports(self):
@@ -451,7 +485,7 @@ class TestEndToEnd(unittest.TestCase):
             code = cli.main(["--replay", REPLAY, "--no-llm", "--out", out])
         self.assertEqual(code, 0)
         files = sorted(os.listdir(out))
-        self.assertEqual(len(files), 4)
+        self.assertEqual(len(files), 6)
         with open(os.path.join(out, [f for f in files if f.endswith("01.json")][0])) as fh:
             data = json.load(fh)
         self.assertEqual(data["severity"], "Critical")

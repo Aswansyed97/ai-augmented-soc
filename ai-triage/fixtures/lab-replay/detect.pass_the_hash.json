@@ -1,0 +1,16 @@
+{
+  "name": "detect.pass_the_hash",
+  "synthetic": true,
+  "results": [
+    {
+      "Source_Network_Address": "192.168.56.50",
+      "targets": [
+        "-",
+        "administrator"
+      ],
+      "count": "1",
+      "first_seen": "1797790680.000",
+      "last_seen": "1797790680.000"
+    }
+  ]
+}

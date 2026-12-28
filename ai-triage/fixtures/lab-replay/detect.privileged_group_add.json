@@ -1,0 +1,17 @@
+{
+  "name": "detect.privileged_group_add",
+  "synthetic": true,
+  "results": [
+    {
+      "Group_Name": "Domain Admins",
+      "codes": "4728",
+      "count": "1",
+      "names": [
+        "DC01$",
+        "CN=svc_helpdesk,CN=Users,DC=lab,DC=local"
+      ],
+      "first_seen": "1797792000.000",
+      "last_seen": "1797792000.000"
+    }
+  ]
+}

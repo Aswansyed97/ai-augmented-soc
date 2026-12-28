@@ -60,8 +60,12 @@ flowchart LR
 - [Chapter 3 — Active Directory enumeration / BloodHound](detections/03-bloodhound-enumeration.md)
 - [Chapter 4 — Kerberoasting](detections/04-kerberoasting.md)
 - [Chapter 4, part 2 — beating the RC4 detection (AES roasting, honey SPNs, risk scoring)](detections/04b-kerberoasting-advanced.md)
+- [Chapter 5 — AS-REP Roasting](detections/05-asrep-roasting.md)
+- [Chapter 6 — Pass-the-Hash and taking over the Domain Controller](detections/06-pass-the-hash.md)
+- [Chapter 7 — Domain persistence: a backdoor Domain Admin](detections/07-domain-persistence.md)
 - [The AI triage bridge](ai-triage/) and [the code explained line by line](ai-triage/code-explained.md)
 - [Triage agent v2 — enrichment, correlation, rule-based severity floor and validated AI output](ai-triage/agent-v2.md)
+- [Triage agent v2, live validation — the full attack chain run end to end](ai-triage/live-validation.md)
 - [Triage walkthrough — working a spray alert like an analyst](triage-walkthroughs/01-password-spray-triage.md)
 - [Case study — the false positive that nearly fooled me](triage-walkthroughs/02-false-positive-anonymous-logon.md)
 - [Triage walkthrough — BloodHound, and the AI verdict that flipped](triage-walkthroughs/03-bloodhound-triage.md)
@@ -185,8 +189,10 @@ If I'd escalated on the raw count I'd have been wrong. The lesson: always exclud
 | [Brute Force: Password Spraying](https://attack.mitre.org/techniques/T1110/003/) | T1110.003 | documented + alerting |
 | [Account Discovery](https://attack.mitre.org/techniques/T1087/002/) | T1087.002 | done (BloodHound) |
 | [Kerberoasting](https://attack.mitre.org/techniques/T1558/003/) | T1558.003 | done (+ detection evasion and hardening) |
-| [AS-REP Roasting](https://attack.mitre.org/techniques/T1558/004/) | T1558.004 | planned |
-| [Pass-the-Hash](https://attack.mitre.org/techniques/T1550/002/) | T1550.002 | planned |
+| [AS-REP Roasting](https://attack.mitre.org/techniques/T1558/004/) | T1558.004 | done (detected + correlated in the triage agent) |
+| [DCSync](https://attack.mitre.org/techniques/T1003/006/) | T1003.006 | done (detected + correlated in the triage agent) |
+| [Pass-the-Hash](https://attack.mitre.org/techniques/T1550/002/) | T1550.002 | done (detected + correlated in the triage agent) |
+| [Account Manipulation / backdoor Domain Admin](https://attack.mitre.org/techniques/T1098/) | T1098 | done (detected in the triage agent) |
 
 ## Defending against this
 
